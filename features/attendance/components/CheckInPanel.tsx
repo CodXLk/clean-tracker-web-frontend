@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { MapPin, MapPinOff, Nfc, Check, AlertTriangle, LocateFixed, X, Clock, Info } from "lucide-react";
 import { SlideButton } from "@/components/shared/SlideButton";
 import { SearchableSelect } from "@/features/user-management/components/SearchableSelect";
@@ -73,6 +74,7 @@ interface CheckInPanelProps {
 }
 
 export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
+  const router = useRouter();
   const checkIn = useCheckIn();
   const checkOut = useCheckOut();
   // 15-min location heartbeat while checked in (auto-pauses server-side if off-site).
@@ -239,10 +241,17 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
     );
   }
 
-  // After a successful check-in, surface the site's HIGH-priority tasks for acknowledgement.
+  // After a successful check-in, surface the site's HIGH-priority tasks for acknowledgement, then
+  // take the person to their work: cleaners to Tasks, supervisors to Inspections.
   function maybeShowCriticalAck(site: CheckInEntry) {
     const high = highTasksFor(site);
     if (high.length > 0) setCriticalAck({ site, tasks: high });
+    else goToWork();
+  }
+
+  function goToWork() {
+    if (isCleaner) router.push("/dashboard/tasks");
+    else if (isSupervisor) router.push("/dashboard/inspections");
   }
 
   // The normal check-out flow after the HIGH-task acknowledgement: unfinished tasks need a forced
@@ -876,7 +885,10 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
         <CriticalTaskAckModal
           siteName={criticalAck.site.siteName}
           tasks={criticalAck.tasks}
-          onDone={() => setCriticalAck(null)}
+          onDone={() => {
+            setCriticalAck(null);
+            goToWork();
+          }}
         />
       )}
 

@@ -8,6 +8,7 @@ import { useIsDrawerNav } from "@/components/layout/AppNav";
 import { AdminStatCard } from "@/components/admin/AdminStatCard";
 import { CheckInBadge } from "@/components/shared/CheckInBadge";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { WithSantaHat } from "@/components/seasonal/SantaHat";
 import { CheckInPanel } from "@/features/attendance/components/CheckInPanel";
 import { PendingAssignmentsCard } from "@/features/assignment-approvals/components/PendingAssignmentsCard";
 import { LeaveStaffSection } from "@/features/leave/components/LeaveStaffSection";
@@ -339,14 +340,16 @@ function DashboardContent() {
             <div className="flex items-center justify-between">
               {/* Left: avatar + greeting */}
               <div className="flex items-center gap-3">
-                <UserAvatar
-                  userId={me?.id ?? ""}
-                  hasPhoto={me?.hasPhoto}
-                  firstName={me?.firstName}
-                  lastName={me?.lastName}
-                  size={48}
-                  className="bg-white/20 text-white"
-                />
+                <WithSantaHat size={48}>
+                  <UserAvatar
+                    userId={me?.id ?? ""}
+                    hasPhoto={me?.hasPhoto}
+                    firstName={me?.firstName}
+                    lastName={me?.lastName}
+                    size={48}
+                    className="bg-white/20 text-white"
+                  />
+                </WithSantaHat>
                 <div>
                   <p className="text-xs text-white/70">{greeting}</p>
                   <p className="text-lg font-bold text-white leading-tight">Hello, {firstName} 👋</p>

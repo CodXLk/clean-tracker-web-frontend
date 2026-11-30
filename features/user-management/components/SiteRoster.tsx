@@ -330,7 +330,7 @@ export function SiteRoster({
             <RosterGroup
               title="Outsource supervisors"
               icon={UserCog}
-              canManage
+              canManage={canManageSupervisors}
               isLoading={false}
               emptyLabel="No outsource supervisor slots."
               entries={outsourceSupervisors.map((p) => ({
@@ -403,7 +403,7 @@ export function SiteRoster({
             <RosterGroup
               title="Work order supervisors"
               icon={UserCog}
-              canManage
+              canManage={canManageSupervisors}
               isLoading={false}
               emptyLabel="No work order supervisor slots."
               entries={workOrderSupervisors.map((p) => ({

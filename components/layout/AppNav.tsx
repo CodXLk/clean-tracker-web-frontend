@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { WithSantaHat } from "@/components/seasonal/SantaHat";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { useLogout } from "@/features/auth/hooks/useAuth";
 import { useClientPortalSites } from "@/features/user-management/hooks/useSites";
@@ -398,16 +399,19 @@ function SidebarContent({ onLinkClick }: { onLinkClick?: () => void }) {
   return (
     <div className="flex h-full flex-col border-r border-line bg-white">
       <div className="flex items-center gap-3 px-4 pb-4 pt-6">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-muted">
-          <Image
-            src="/images/marketing/brand/logomark.png"
-            alt="Primeway"
-            width={40}
-            height={40}
-            className="h-8 w-8 object-contain"
-            priority
-          />
-        </div>
+        {/* Christmas: the hat sits on the logo on wide screens (narrow screens show it on the header avatar). */}
+        <WithSantaHat size={40} hatClassName="hidden lg:block">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-muted">
+            <Image
+              src="/images/marketing/brand/logomark.png"
+              alt="Primeway"
+              width={40}
+              height={40}
+              className="h-8 w-8 object-contain"
+              priority
+            />
+          </div>
+        </WithSantaHat>
         <div className="min-w-0 leading-tight">
           <p className="truncate text-base font-bold text-ink">Primeway</p>
           <p className="truncate text-[11px] font-medium uppercase tracking-wide text-body-2">

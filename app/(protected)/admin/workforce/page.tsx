@@ -283,7 +283,6 @@ function WorkforceContent() {
                   key={selectedSite?.id ?? "none"}
                   site={selectedSite}
                   canManageSupervisors={!isSupervisor}
-                  restrictCleanerSlots={isSupervisor}
                   onTaskScopeChange={setTaskScope}
                 />
               )}
