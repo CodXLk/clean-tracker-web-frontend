@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Bell, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { WithSantaHat } from "@/components/seasonal/SantaHat";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { useUnreadCount } from "@/features/notifications/hooks/useNotifications";
 
@@ -39,14 +40,16 @@ export function PageHeader({
         {/* Right actions */}
         <div className="flex items-center gap-2">
           {showAvatar && (
-            <UserAvatar
-              userId={me?.id ?? ""}
-              hasPhoto={me?.hasPhoto}
-              firstName={me?.firstName}
-              lastName={me?.lastName}
-              size={40}
-              className="bg-white/20 text-white"
-            />
+            <WithSantaHat size={40}>
+              <UserAvatar
+                userId={me?.id ?? ""}
+                hasPhoto={me?.hasPhoto}
+                firstName={me?.firstName}
+                lastName={me?.lastName}
+                size={40}
+                className="bg-white/20 text-white"
+              />
+            </WithSantaHat>
           )}
 
           {showCalendar && (

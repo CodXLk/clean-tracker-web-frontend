@@ -1,13 +1,21 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { useUIStore } from "@/store/ui.store";
 import { NotificationBell } from "@/components/admin/NotificationBell";
 import { AppNav, useIsDrawerNav, sectionTitle } from "@/components/layout/AppNav";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import { WithSantaHat } from "@/components/seasonal/SantaHat";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { AssignmentAlertsModal } from "@/features/assignment-approvals/components/AssignmentAlertsModal";
+import { useIsChristmas } from "@/lib/seasonal/christmas";
+
+// Fetched only when rendered (December), so it adds nothing to the bundle the rest of the year.
+const ChristmasIntro = dynamic(() => import("@/components/seasonal/ChristmasIntro"), { ssr: false });
 
 const MANAGEMENT_ROLES = new Set(["SUPER_ADMIN", "COMPANY_ADMIN", "CLIENT_SERVICE_MANAGER"]);
 
@@ -29,7 +37,9 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const title = sectionTitle(pathname);
   const useDrawerNav = useIsDrawerNav();
-  const isManagement = MANAGEMENT_ROLES.has(useMe().data?.role ?? "");
+  const me = useMe().data;
+  const isManagement = MANAGEMENT_ROLES.has(me?.role ?? "");
+  const christmas = useIsChristmas();
 
   return (
     <div className="min-h-screen bg-surface-muted">
@@ -67,6 +77,22 @@ export function AppShell({ children }: AppShellProps) {
               </button>
             )}
             <NotificationBell />
+            {/* Narrow screens: the user's own avatar next to the bell (wide screens show them in the sidebar). */}
+            <Link
+              href="/dashboard/profile"
+              aria-label="Profile"
+              className="ml-3 translate-y-1.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:hidden"
+            >
+              <WithSantaHat size={32}>
+                <UserAvatar
+                  userId={me?.id ?? ""}
+                  hasPhoto={me?.hasPhoto}
+                  firstName={me?.firstName}
+                  lastName={me?.lastName}
+                  size={32}
+                />
+              </WithSantaHat>
+            </Link>
           </div>
         </header>
 
@@ -74,6 +100,7 @@ export function AppShell({ children }: AppShellProps) {
       </div>
 
       <AssignmentAlertsModal enabled={isManagement} />
+      {christmas && <ChristmasIntro />}
     </div>
   );
 }
