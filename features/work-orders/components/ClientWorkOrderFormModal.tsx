@@ -64,7 +64,7 @@ export function ClientWorkOrderFormModal({ open, onClose, onCreated }: ClientWor
   const fileRef = useRef<HTMLInputElement>(null);
 
   const siteOptions: SelectOption[] = useMemo(
-    () => (sitesQuery.data ?? []).map((s) => ({ value: s.id, label: s.name })),
+    () => (sitesQuery.data ?? []).filter((s) => !s.oneTimeSite).map((s) => ({ value: s.id, label: s.name })),
     [sitesQuery.data],
   );
   const siteTypeOptions: SelectOption[] = useMemo(

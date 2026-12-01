@@ -6,6 +6,7 @@ import { Plus, Eye, Pencil, Trash2, Users, UserCog, ListPlus, Building2, Wallet 
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SearchInput } from "@/components/shared/SearchInput";
+import { TablePagination, TABLE_PAGE_SIZES } from "@/components/shared/TablePagination";
 import { RowMenu } from "@/features/user-management/components/RowMenu";
 import { ConfirmDialog } from "@/features/user-management/components/ConfirmDialog";
 import { getErrorMessage } from "@/features/users/hooks/useCreateUser";
@@ -93,6 +94,16 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
     );
   }, [workOrdersQuery.data, search]);
 
+  // Client-side pagination over the (searched) list; the page is clamped so removals never strand it.
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(TABLE_PAGE_SIZES[0]);
+  const pageCount = Math.max(1, Math.ceil(workOrders.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pagedWorkOrders = useMemo(
+    () => workOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [workOrders, currentPage, pageSize],
+  );
+
   function confirmDelete() {
     if (!pendingDelete) return;
     deleteWorkOrder.mutate(pendingDelete.id, {
@@ -151,7 +162,10 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SearchInput
           value={search}
-          onChange={setSearch}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
           placeholder="Search by PO ID or site name…"
           className="w-full sm:max-w-xs"
         />
@@ -204,7 +218,7 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
           <>
           {isSupervisor && (
             <ul className="divide-y divide-grey-100 md:hidden">
-              {workOrders.map((w) => {
+              {pagedWorkOrders.map((w) => {
                 const isCompleted =
                   WORK_ORDER_STATUS_VALUES.indexOf(w.status) >= WORK_ORDER_STATUS_VALUES.indexOf("TASKS_COMPLETED");
                 return (
@@ -271,7 +285,7 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
                 </tr>
               </thead>
               <tbody>
-                {workOrders.map((w) => (
+                {pagedWorkOrders.map((w) => (
                   <tr key={w.id} className="border-b border-grey-100 last:border-0">
                     <td className="px-5 py-3.5 font-medium text-on-surface">
                       <span className="inline-flex items-center gap-1.5">
@@ -417,6 +431,16 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={currentPage}
+            pageSize={pageSize}
+            totalItems={workOrders.length}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
           </>
         ) : (
           <EmptyState

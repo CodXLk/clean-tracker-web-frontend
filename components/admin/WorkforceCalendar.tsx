@@ -55,7 +55,7 @@ import { SiteFilterSelect } from "@/components/admin/SiteFilterSelect";
 import { ConfirmDialog } from "@/features/user-management/components/ConfirmDialog";
 import type { TaskOccurrence, OccurrenceScope } from "@/features/workforce/schemas/assignment.schema";
 import { WORK_TYPE_LABELS, assignmentToFormInput, type AssignmentFormInput, type WorkType, type Assignment } from "@/features/workforce/schemas/assignment.schema";
-import { DAY_OF_WEEK_VALUES, isSelectableInOperations, type DayOfWeek } from "@/features/user-management/schemas/site.schema";
+import { DAY_OF_WEEK_VALUES, isSelectableInOperations, isWorkOrderOnlySite, type DayOfWeek } from "@/features/user-management/schemas/site.schema";
 import type { Floor } from "@/features/user-management/schemas/floor.schema";
 import type { Area } from "@/features/user-management/schemas/area.schema";
 import type { AreaGroup } from "@/features/user-management/schemas/area.schema";
@@ -1947,12 +1947,14 @@ export function WorkforceCalendar({ onNewAssignment, siteId, onSiteChange, taskS
     [taskScope],
   );
   const minAddDate = useMemo(() => {
-    if (!selectedSite?.oneTimeSite) return undefined;
-    const wo = (workOrdersQuery.data ?? []).find(
-      (w) => w.siteId === siteFilter && w.status !== "COMPLETED",
+    if (!isWorkOrderOnlySite(selectedSite)) return undefined;
+    const active = (workOrdersQuery.data ?? []).filter(
+      (w) => w.siteId === siteFilter && isWorkOrderActiveInOperations(w.status),
     );
+    // The roster's selected work order when its section is open, else the newest active one.
+    const wo = active.find((w) => w.poId === taskScope?.workOrderPoId) ?? active[0];
     return wo?.startDate ?? undefined;
-  }, [selectedSite, workOrdersQuery.data, siteFilter]);
+  }, [selectedSite, workOrdersQuery.data, siteFilter, taskScope]);
   // Only distinguish working days when one site (with configured days) is selected.
   const workingDays: DayOfWeek[] | null =
     selectedSite && (selectedSite.workingDays?.length ?? 0) > 0

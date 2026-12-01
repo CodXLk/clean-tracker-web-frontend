@@ -170,9 +170,18 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
   const clientsQuery = useClients(otClientCompanyId || undefined, { enabled: !!otClientCompanyId });
   const outsourceCompaniesQuery = useOutsourceCompanies(outsourceEnabled);
   const createOutsourceCompany = useCreateOutsourceCompany();
+  // One-time sites belong to their own work order and can't be reused — only regular sites and
+  // reusable work order sites are offered (plus the current site when editing).
   const siteOptions: SelectOption[] = useMemo(
-    () => (sitesQuery.data ?? []).map((s) => ({ value: s.id, label: s.name })),
-    [sitesQuery.data],
+    () =>
+      (sitesQuery.data ?? [])
+        .filter((s) => !s.oneTimeSite || s.id === workOrder?.siteId)
+        .map((s) => ({
+          value: s.id,
+          label: s.name,
+          sublabel: s.workOrderSite ? "Work order site" : undefined,
+        })),
+    [sitesQuery.data, workOrder?.siteId],
   );
   const companyOptions: SelectOption[] = useMemo(
     () => [

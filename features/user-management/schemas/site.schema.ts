@@ -48,7 +48,7 @@ export const SiteTypeSchema = z.enum(SITE_TYPE_VALUES);
 export type SiteType = z.infer<typeof SiteTypeSchema>;
 
 export const SITE_TYPE_LABELS: Record<SiteType, string> = {
-  GENERAL: "General cleaning site",
+  GENERAL: "Common cleaning site",
   HOTEL: "Hotel",
   HOSPITAL: "Hospital",
   MEDICAL_CENTER: "Medical center",
@@ -164,6 +164,8 @@ export const SiteSchema = z.object({
   workOrderSite: z.boolean().optional().default(false),
   oneTimeSite: z.boolean().optional().default(false),
   oneTimeSiteCompleted: z.boolean().optional().default(false),
+  /** Work order site with no open work order (all COMPLETED, or none yet) — computed by the API. */
+  workOrderSiteClosed: z.boolean().optional().default(false),
   cleanerProfiles: z.array(SiteCleanerProfileSchema).default([]),
   supervisorProfiles: z.array(SiteSupervisorProfileSchema).default([]),
   cleaningTemplates: z.array(SiteCleaningTemplateSchema).default([]),
@@ -174,11 +176,21 @@ export const SiteSchema = z.object({
 export const SiteListSchema = z.array(SiteSchema);
 
 /**
- * Sites offered in the Operations site picker: hides one-time (temporary) work-order sites once
- * their work order is completed, to avoid cluttering the dropdown.
+ * Sites offered in Operations and the Site Schedule: hides work order sites (one-time or reusable)
+ * once every work order there is completed. They come back when a work order is reopened (status
+ * moved back from Completed) or a new one is created there.
  */
 export function isSelectableInOperations(site: Site): boolean {
-  return !(site.oneTimeSite && site.oneTimeSiteCompleted);
+  return !(site.oneTimeSite && site.oneTimeSiteCompleted) && !site.workOrderSiteClosed;
+}
+
+/**
+ * Work order sites — reusable ones from the Work Order Sites tab and one-time ones created with a
+ * work order — have no site-level (General) cleaners or supervisors: only their work orders' slots.
+ * The site type (e.g. "Common cleaning site") is just a category and doesn't affect this.
+ */
+export function isWorkOrderOnlySite(site: Pick<Site, "workOrderSite" | "oneTimeSite"> | null | undefined): boolean {
+  return !!site && (!!site.workOrderSite || !!site.oneTimeSite);
 }
 
 // Outbound create/update payload — matches Create/UpdateSiteRequest.

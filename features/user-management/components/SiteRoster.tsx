@@ -22,7 +22,7 @@ import { isWorkOrderActiveInOperations } from "@/features/work-orders/schemas/wo
 import { useCertificateLabels } from "@/features/users/hooks/useCertificateTypes";
 import { CertificateBadgeRow, type CertBadge } from "@/features/users/components/CertificateBadge";
 import { certificateAbbreviation, isMandatoryCertificate } from "@/features/users/schemas/document.schema";
-import type { Site } from "@/features/user-management/schemas/site.schema";
+import { isWorkOrderOnlySite, type Site } from "@/features/user-management/schemas/site.schema";
 
 interface RosterEntry {
   id: string;
@@ -41,6 +41,8 @@ interface SiteRosterProps {
   restrictCleanerSlots?: boolean;
   /** Reports which task sets the expanded sections select (null when the site has no work orders). */
   onTaskScopeChange?: (scope: RosterTaskScope | null) => void;
+  /** Reports the work order currently selected in the roster (null when none is active). */
+  onWorkOrderChange?: (workOrderId: string | null) => void;
 }
 
 /** Which tasks the scope view shows: the site's own (general/periodical/other) and/or one work order's. */
@@ -56,13 +58,14 @@ export function SiteRoster({
   canManageSupervisors = true,
   restrictCleanerSlots = false,
   onTaskScopeChange,
+  onWorkOrderChange,
 }: SiteRosterProps) {
   const siteId = site?.id;
-  // One-time work-order sites lead with their work order roster; the site's own cleaner/supervisor
-  // slots are secondary and start collapsed at the bottom.
-  const isOneTimeWorkOrder = !!site?.oneTimeSite;
-  const cleanerProfilesQuery = useSiteCleanerProfiles(siteId);
-  const supervisorProfilesQuery = useSiteSupervisorProfiles(siteId);
+  // Work order sites (reusable or one-time) have no site-level cleaners or supervisors — only the
+  // work orders' own slots are shown and managed.
+  const isWorkOrderOnly = isWorkOrderOnlySite(site);
+  const cleanerProfilesQuery = useSiteCleanerProfiles(isWorkOrderOnly ? undefined : siteId);
+  const supervisorProfilesQuery = useSiteSupervisorProfiles(isWorkOrderOnly ? undefined : siteId);
   const assignCleaners = useAssignCleanerProfiles();
   const assignSupervisors = useAssignSupervisorProfiles();
   const router = useRouter();
@@ -84,11 +87,11 @@ export function SiteRoster({
   const [selectedOutsourceId, setSelectedOutsourceId] = useState<string>("");
   const [selectedWorkOrderId, setSelectedWorkOrderId] = useState<string>("");
   // Each roster section collapses independently. Outsource starts collapsed. The site's general
-  // cleaner/supervisor section is open by default, except on one-time work-order sites where the
-  // work order roster leads (expanded) and the general section starts collapsed underneath it.
+  // cleaner/supervisor section is open by default; work order sites have no general section and
+  // lead with their (expanded) work order roster.
   const [outsourceOpen, setOutsourceOpen] = useState(false);
-  const [workOrderOpen, setWorkOrderOpen] = useState(isOneTimeWorkOrder);
-  const [generalOpen, setGeneralOpen] = useState(!isOneTimeWorkOrder);
+  const [workOrderOpen, setWorkOrderOpen] = useState(isWorkOrderOnly);
+  const [generalOpen, setGeneralOpen] = useState(!isWorkOrderOnly);
   // A pending unassign awaiting confirmation — the actual removal runs task cleanup
   // and notifications on the backend, so it must be intentional.
   const [removing, setRemoving] = useState<{
@@ -126,11 +129,15 @@ export function SiteRoster({
     [siteWorkOrders, selectedWorkOrderId],
   );
   const hasWorkOrders = siteWorkOrders.length > 0 && !!workOrder;
-  const scopeGeneral = generalOpen;
+  const scopeGeneral = !isWorkOrderOnly && generalOpen;
   const scopePoId = hasWorkOrders && workOrderOpen ? (workOrder?.poId ?? null) : null;
   useEffect(() => {
     onTaskScopeChange?.(hasWorkOrders ? { general: scopeGeneral, workOrderPoId: scopePoId } : null);
   }, [onTaskScopeChange, hasWorkOrders, scopeGeneral, scopePoId]);
+  const selectedWorkOrderIdForPage = workOrder?.id ?? null;
+  useEffect(() => {
+    onWorkOrderChange?.(selectedWorkOrderIdForPage);
+  }, [onWorkOrderChange, selectedWorkOrderIdForPage]);
   const outsourceCleaners = useMemo(
     () => [...(outsourceProject?.cleanerProfiles ?? [])].sort((a, b) => a.profileIndex - b.profileIndex),
     [outsourceProject],
@@ -211,14 +218,21 @@ export function SiteRoster({
         </div>
       )}
       <div className="flex flex-col">
-      <div className={isOneTimeWorkOrder ? "order-3 mt-5 border-t border-line pt-5" : "order-1"}>
-      {(isOneTimeWorkOrder || hasWorkOrders) && (
+      {isWorkOrderOnly && !hasWorkOrders && (
+        <p className="order-1 rounded-xl bg-grey-50 px-3 py-2 text-sm text-body-2">
+          No active work order at this site. Work order sites only have work order cleaners and supervisors —
+          create or reopen a work order in Work Orders to staff this site.
+        </p>
+      )}
+      {!isWorkOrderOnly && (
+      <div className="order-1">
+      {hasWorkOrders && (
         <div
           className="mb-3 flex w-full cursor-pointer items-center justify-between gap-2"
           onClick={() => setGeneralOpen((v) => !v)}
         >
           <span className="text-xs font-semibold uppercase tracking-wide text-body-2">
-            {isOneTimeWorkOrder ? "Site cleaners & supervisors" : "General cleaners & supervisors"}
+            General cleaners & supervisors
           </span>
           <button
             type="button"
@@ -275,6 +289,7 @@ export function SiteRoster({
       </div>
       )}
       </div>
+      )}
 
       {outsourceProjects.length > 0 && outsourceProject && (
         <div
@@ -348,7 +363,7 @@ export function SiteRoster({
 
       {siteWorkOrders.length > 0 && workOrder && (
         <div
-          className={`${isOneTimeWorkOrder ? "order-1" : "order-3 mt-5 border-t border-line pt-5"} ${workOrderOpen ? "" : "cursor-pointer"}`}
+          className={`${isWorkOrderOnly ? "order-1" : "order-3 mt-5 border-t border-line pt-5"} ${workOrderOpen ? "" : "cursor-pointer"}`}
           onClick={() => { if (!workOrderOpen) setWorkOrderOpen(true); }}
         >
           <div
