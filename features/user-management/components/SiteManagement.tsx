@@ -184,10 +184,13 @@ export function SiteManagement({ workOrderSite = false, openCreateSignal, onOpen
     },
   ];
 
-  // Supervisors don't see the client-facing company column.
-  const columns = isSupervisor
-    ? allColumns.filter((c) => !["Client-company"].includes(String(c.header)))
-    : allColumns;
+  // Supervisors don't see the client-facing company column. Work order sites have no site-level
+  // cleaners/supervisors (their staff sit on each work order), so those columns are dropped there.
+  const columns = allColumns.filter(
+    (c) =>
+      !(isSupervisor && String(c.header) === "Client-company") &&
+      !(workOrderSite && ["Cleaners", "Supervisors"].includes(String(c.header))),
+  );
 
   function openCreate() {
     setDetail({ kind: "create" });

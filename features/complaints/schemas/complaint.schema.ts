@@ -101,6 +101,8 @@ export type CreateComplaintInput  = z.infer<typeof CreateComplaintSchema>;
 export const ClientSiteOptionSchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** One-time work order site — can't be picked for a new work order. */
+  oneTimeSite: z.boolean().optional().default(false),
   floors: z
     .array(
       z.object({

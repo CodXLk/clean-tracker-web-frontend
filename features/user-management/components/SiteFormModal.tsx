@@ -420,6 +420,8 @@ export function SiteFormModal({ open, onClose, site, embedded, workOrderSite = f
               />
             )}
           />
+          {/* Work order sites have no site-level cleaner slots — staff go on each work order's slots. */}
+          {!isWorkOrderSite && (
           <TextField
             label="Number of cleaners"
             type="number"
@@ -434,6 +436,7 @@ export function SiteFormModal({ open, onClose, site, embedded, workOrderSite = f
             error={errors.numberOfCleaners?.message}
             {...register("numberOfCleaners", { valueAsNumber: true })}
           />
+          )}
         </div>
         </FormSection>
 
@@ -873,7 +876,7 @@ export function SiteFormModal({ open, onClose, site, embedded, workOrderSite = f
         </div>
         </FormSection>
 
-        {watch("siteType") === "HOTEL" && (
+        {!isWorkOrderSite && watch("siteType") === "HOTEL" && (
           <FormSection icon={Layers} title="Cleaning templates" className="lg:col-span-2">
             <Controller
               control={control}

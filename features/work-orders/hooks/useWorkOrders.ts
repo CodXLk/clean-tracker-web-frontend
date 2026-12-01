@@ -71,6 +71,8 @@ export function useCreateWorkOrder() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: workOrderKeys.all });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
+      // Site schedule / dashboard hide completed work orders and their closed sites.
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       queryClient.invalidateQueries({ queryKey: clientCompanyKeys.lists() });
       queryClient.invalidateQueries({ queryKey: clientKeys.all });
       queryClient.invalidateQueries({ queryKey: userKeys.lists() });
@@ -114,6 +116,8 @@ export function useUpdateWorkOrder() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: workOrderKeys.all });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
+      // Site schedule / dashboard hide completed work orders and their closed sites.
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }
@@ -129,6 +133,8 @@ export function useUpdateWorkOrderStatus() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: workOrderKeys.all });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
+      // Site schedule / dashboard hide completed work orders and their closed sites.
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }
@@ -142,6 +148,8 @@ export function useDeleteWorkOrder() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: workOrderKeys.all });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
+      // Site schedule / dashboard hide completed work orders and their closed sites.
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }

@@ -14,7 +14,7 @@ import { TaskTemplatesTab } from "@/features/workforce/components/TaskTemplatesT
 import { WorkOrdersSection } from "@/features/work-orders/components/WorkOrdersSection";
 import { SiteManagement } from "@/features/user-management/components/SiteManagement";
 import { SiteRoster, type RosterTaskScope } from "@/features/user-management/components/SiteRoster";
-import { isSelectableInOperations } from "@/features/user-management/schemas/site.schema";
+import { isSelectableInOperations, isWorkOrderOnlySite } from "@/features/user-management/schemas/site.schema";
 import { CleanerManagement } from "@/features/cleaners/components/CleanerManagement";
 import { StaffManagement } from "@/features/users/components/StaffManagement";
 import { LeaveManagementTab } from "@/features/leave/components/LeaveManagementTab";
@@ -23,7 +23,7 @@ import { DocumentReviewModal } from "@/features/users/components/DocumentReviewM
 import { useMe } from "@/features/auth/hooks/useMe";
 import { useSites } from "@/features/user-management/hooks/useSites";
 import { useWorkOrders } from "@/features/work-orders/hooks/useWorkOrders";
-import type { WorkOrder } from "@/features/work-orders/schemas/workOrder.schema";
+import { isWorkOrderActiveInOperations, type WorkOrder } from "@/features/work-orders/schemas/workOrder.schema";
 import { useDrafts } from "@/features/workforce/hooks/useDrafts";
 import type { AssignmentDraft } from "@/features/workforce/schemas/draft.schema";
 import { cn } from "@/lib/utils/cn";
@@ -116,36 +116,51 @@ function WorkforceContent() {
   }, [operationsSites, operationsSiteId, siteParam]);
   const selectedSite = operationsSites.find((s) => s.id === operationsSiteId) ?? null;
 
-  // Work orders let one-time sites lock task-adding to WORK_ORDER and show their PO id in the picker.
+  // Work orders let work order sites lock task-adding to WORK_ORDER and show the PO id in the picker.
   const workOrdersQuery = useWorkOrders();
-  const workOrderBySiteId = useMemo(() => {
-    const map = new Map<string, WorkOrder>();
+  // Active (not yet tasks-completed) work orders per site, newest first — same order as the roster.
+  const activeWorkOrdersBySiteId = useMemo(() => {
+    const map = new Map<string, WorkOrder[]>();
     for (const wo of workOrdersQuery.data ?? []) {
-      if (wo.siteId && wo.status !== "COMPLETED") map.set(wo.siteId, wo);
+      if (!wo.siteId || !isWorkOrderActiveInOperations(wo.status)) continue;
+      const list = map.get(wo.siteId) ?? [];
+      list.push(wo);
+      map.set(wo.siteId, list);
     }
     return map;
   }, [workOrdersQuery.data]);
+  // The work order picked in the roster's work order section (reported by SiteRoster).
+  const [rosterWorkOrderId, setRosterWorkOrderId] = useState<string | null>(null);
+
+  /** The work order new tasks at this site go to: the roster's selection, else the newest active one. */
+  function activeWorkOrderForSite(siteId: string | undefined): WorkOrder | undefined {
+    if (!siteId) return undefined;
+    const list = activeWorkOrdersBySiteId.get(siteId) ?? [];
+    return list.find((w) => w.id === rosterWorkOrderId) ?? list[0];
+  }
 
   // Show one-time work-order sites as "Site name · <poId>" so same-named sites stay distinguishable.
   // Legacy sites named after the PO id (or with no real name) fall back to just the PO id.
-  const siteFilterOptions = useMemo(
-    () =>
-      operationsSites.map((s) => {
-        const wo = s.oneTimeSite ? workOrderBySiteId.get(s.id) : undefined;
-        if (!wo) return { id: s.id, name: s.name };
-        const siteName = s.name?.trim();
-        const hasRealName = siteName && siteName !== wo.poId;
-        return { id: s.id, name: hasRealName ? `${siteName} · ${wo.poId}` : wo.poId };
-      }),
-    [operationsSites, workOrderBySiteId],
-  );
+  const siteFilterOptions = useMemo(() => {
+    const openWorkOrderBySiteId = new Map<string, WorkOrder>();
+    for (const wo of workOrdersQuery.data ?? []) {
+      if (wo.siteId && wo.status !== "COMPLETED") openWorkOrderBySiteId.set(wo.siteId, wo);
+    }
+    return operationsSites.map((s) => {
+      const wo = s.oneTimeSite ? openWorkOrderBySiteId.get(s.id) : undefined;
+      if (!wo) return { id: s.id, name: s.name };
+      const siteName = s.name?.trim();
+      const hasRealName = siteName && siteName !== wo.poId;
+      return { id: s.id, name: hasRealName ? `${siteName} · ${wo.poId}` : wo.poId };
+    });
+  }, [operationsSites, workOrdersQuery.data]);
 
-  // A one-time work-order site's locked WORK_ORDER config for the assignment modal (else undefined).
+  // A work order site's locked WORK_ORDER config for the assignment modal (else undefined).
   function workOrderModeForSite(siteId: string | undefined): WorkOrderTaskConfig | undefined {
     if (!siteId) return undefined;
     const site = operationsSites.find((s) => s.id === siteId);
-    if (!site?.oneTimeSite) return undefined;
-    const wo = workOrderBySiteId.get(siteId);
+    if (!isWorkOrderOnlySite(site)) return undefined;
+    const wo = activeWorkOrderForSite(siteId);
     if (!wo) return undefined;
     return {
       workOrderId: wo.id,
@@ -172,7 +187,28 @@ function WorkforceContent() {
   const draftsQuery = useDrafts();
   const draftCount = draftsQuery.data?.length ?? 0;
 
+  // Shown instead of opening the assignment form on a work order site with no active work order.
+  const [assignmentNoticeState, setAssignmentNoticeState] = useState<{ siteId: string; text: string } | null>(null);
+  const assignmentNotice =
+    assignmentNoticeState && assignmentNoticeState.siteId === operationsSiteId ? assignmentNoticeState.text : null;
+  const setAssignmentNotice = (text: string | null) =>
+    setAssignmentNoticeState(text ? { siteId: operationsSiteId, text } : null);
+
+  /** Work order sites only take their active work order's tasks; returns false (with a notice) when there's none. */
+  function canAddTasksAt(siteId: string | undefined): boolean {
+    const site = operationsSites.find((s) => s.id === siteId);
+    if (!isWorkOrderOnlySite(site) || activeWorkOrderForSite(siteId)) {
+      setAssignmentNotice(null);
+      return true;
+    }
+    setAssignmentNotice(
+      `${site?.name ?? "This site"} is a work order site with no active work order. Create or reopen a work order in Work Orders to add its tasks.`,
+    );
+    return false;
+  }
+
   function handlePrefill(next: AssignmentPrefill) {
+    if (!canAddTasksAt(next.siteId ?? operationsSiteId)) return;
     setLoadedDraft(null);
     setPrefill(next);
     setAssignmentModalKey((k) => k + 1);
@@ -180,9 +216,10 @@ function WorkforceContent() {
   }
 
   function handleNewAssignmentButton() {
+    if (!canAddTasksAt(operationsSiteId)) return;
     setLoadedDraft(null);
-    // For a one-time work-order site, seed the work order's start date so the task lands on it.
-    const woStart = workOrderBySiteId.get(operationsSiteId)?.startDate;
+    // For a work order site, seed the work order's start date so the task lands on it.
+    const woStart = isWorkOrderOnlySite(selectedSite) ? activeWorkOrderForSite(operationsSiteId)?.startDate : undefined;
     // Default to the site's start date when it's still in the future, so we don't seed a date
     // before the site begins operating.
     const start = woStart
@@ -278,12 +315,29 @@ function WorkforceContent() {
                 </div>
               </div>
 
+              {assignmentNotice && (
+                <div
+                  role="status"
+                  className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+                >
+                  <span>{assignmentNotice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setAssignmentNotice(null)}
+                    className="shrink-0 text-xs font-semibold underline"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
               {isManager && (
                 <SiteRoster
                   key={selectedSite?.id ?? "none"}
                   site={selectedSite}
                   canManageSupervisors={!isSupervisor}
                   onTaskScopeChange={setTaskScope}
+                  onWorkOrderChange={setRosterWorkOrderId}
                 />
               )}
 

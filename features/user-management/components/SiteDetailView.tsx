@@ -139,7 +139,7 @@ export function SiteDetailView({ open, onClose, site }: SiteDetailViewProps) {
         <Section icon={Building2} title="Overview">
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Site type">{SITE_TYPE_LABELS[site.siteType]}</Field>
-            <Field label="Cleaners required">{site.numberOfCleaners}</Field>
+            {!site.workOrderSite && <Field label="Cleaners required">{site.numberOfCleaners}</Field>}
             <Field label="Client-company">{site.clientCompanyName}</Field>
             <Field label="Client">{site.clientName}</Field>
             <Field label="Client-managed">{site.clientSiteManagementEnabled ? "Enabled" : "Disabled"}</Field>

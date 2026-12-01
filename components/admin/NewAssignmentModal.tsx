@@ -30,7 +30,7 @@ import { useInventoryItems } from "@/features/inventory/hooks/useInventory";
 import { PriorityFlagMenu } from "@/features/workforce/components/PriorityFlagMenu";
 import { getErrorMessage } from "@/features/users/hooks/useCreateUser";
 import type { Cleaner } from "@/features/cleaners/schemas/cleaner.schema";
-import type { DayOfWeek } from "@/features/user-management/schemas/site.schema";
+import { isWorkOrderOnlySite, type DayOfWeek } from "@/features/user-management/schemas/site.schema";
 import {
   AssignmentFormSchema,
   WORK_TYPE_LABELS,
@@ -1668,9 +1668,13 @@ export function NewAssignmentModal({
     [sitesQuery.data, siteId],
   );
 
+  // Outside the work order flow, work order sites aren't offered: they only take their work orders' tasks.
   const siteOptions: SelectOption[] = useMemo(
-    () => (sitesQuery.data ?? []).map((s) => ({ value: s.id, label: s.name })),
-    [sitesQuery.data],
+    () =>
+      (sitesQuery.data ?? [])
+        .filter((s) => !!workOrderMode || !isWorkOrderOnlySite(s) || s.id === siteId)
+        .map((s) => ({ value: s.id, label: s.name })),
+    [sitesQuery.data, workOrderMode, siteId],
   );
   const floorOptions: SelectOption[] = useMemo(
     () => (floorsQuery.data ?? []).map((f) => ({ value: f.id, label: f.name })),

@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { SiteFilterSelect } from "@/components/admin/SiteFilterSelect";
 import { useSites } from "@/features/user-management/hooks/useSites";
 import { useOccurrences } from "@/features/workforce/hooks/useAssignments";
+import { useWorkOrders } from "@/features/work-orders/hooks/useWorkOrders";
 import { usePublicHolidays } from "@/features/workforce/hooks/usePublicHolidays";
 import { useComplaints } from "@/features/complaints/hooks/useComplaints";
 import { useSiteDays, indexSiteDays } from "@/features/live-dashboard/hooks/useSiteDays";
@@ -93,10 +94,25 @@ export function SiteScheduleTab({ initialSiteId }: SiteScheduleTabProps) {
 
   const occurrencesQuery = useOccurrences({ from: range.from, to: range.to });
   const siteDaysQuery = useSiteDays({ from: range.from, to: range.to, enabled: mainView === "schedule" });
-  const occurrences = useMemo(() => occurrencesQuery.data ?? [], [occurrencesQuery.data]);
+  // Completed work orders drop out of the schedule (their tasks return if the status moves back).
+  const workOrdersQuery = useWorkOrders();
+  const completedPoIds = useMemo(
+    () =>
+      new Set(
+        (workOrdersQuery.data ?? []).filter((w) => w.status === "COMPLETED").map((w) => w.poId.toLowerCase()),
+      ),
+    [workOrdersQuery.data],
+  );
+  const occurrences = useMemo(
+    () =>
+      (occurrencesQuery.data ?? []).filter(
+        (o) => !(o.assignmentType === "WORK_ORDER" && o.poId && completedPoIds.has(o.poId.toLowerCase())),
+      ),
+    [occurrencesQuery.data, completedPoIds],
+  );
   const siteDayIndex = useMemo(() => indexSiteDays(siteDaysQuery.data), [siteDaysQuery.data]);
 
-  // Every active site, incl. work-order sites that are not yet completed.
+  // Every active site, incl. work-order sites that still have an open (not completed) work order.
   const siteMetas = useMemo(() => {
     const sorted = [...(sitesQuery.data ?? [])]
       .filter(isSelectableInOperations)
