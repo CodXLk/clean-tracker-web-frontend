@@ -120,9 +120,7 @@ export default function ProfilePage() {
   ];
 
   function handleSignOut() {
-    logout.mutate(undefined, {
-      onSettled: () => router.replace("/login"),
-    });
+    logout.mutate();
   }
 
   function handleSignOutClick() {

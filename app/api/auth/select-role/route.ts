@@ -34,8 +34,12 @@ export async function POST(request: NextRequest) {
 
     const { accessToken, expiresIn, refreshToken, refreshExpiresIn, user } = envelope.data;
 
+    // `me` is the same profile /api/auth/me returns, so the app can show it without refetching.
     const res = NextResponse.json(
-      { user: { id: user.id, name: [user.firstName, user.lastName].filter(Boolean).join(" "), role: user.role } },
+      {
+        user: { id: user.id, name: [user.firstName, user.lastName].filter(Boolean).join(" "), role: user.role },
+        me: user,
+      },
       { status: 200 },
     );
 

@@ -12,8 +12,7 @@ import { FilterTabs } from "@/components/shared/FilterTabs";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { AdminSiteFilter } from "@/components/shared/AdminSiteFilter";
 import { CheckInRequiredBanner } from "@/components/shared/CheckInRequiredBanner";
-import { useMyTasks, useSubmitInspection } from "@/features/tasks/hooks/useTasks";
-import { useCreateComplaint } from "@/features/complaints/hooks/useCreateComplaint";
+import { useMyTasks } from "@/features/tasks/hooks/useTasks";
 import { useTaskViewStore } from "@/features/tasks/store/taskView.store";
 import { TaskViewToggle } from "@/features/tasks/components/TaskViewToggle";
 import { TaskListView } from "@/features/tasks/components/TaskListView";
@@ -72,36 +71,6 @@ export default function InspectionsPage() {
   const setActiveFloor = useTaskFiltersStore((s) => s.setActiveFloor);
   const view = useTaskViewStore((s) => s.view);
   const setView = useTaskViewStore((s) => s.setView);
-
-  const submitInspection = useSubmitInspection();
-  const createComplaint = useCreateComplaint();
-  const inspectPending = submitInspection.isPending || createComplaint.isPending;
-
-  function handleInspectSubmit(
-    occurrences: { taskId: string; date: string }[],
-    rating: number | undefined,
-    onDone: () => void,
-  ) {
-    submitInspection.mutate({ occurrences, rating }, { onSuccess: onDone });
-  }
-
-  function handleInspectComplaint(
-    occurrences: { taskId: string; date: string }[],
-    note: string,
-    photos: File[],
-    onDone: () => void,
-  ) {
-    createComplaint.mutate(
-      { input: { occurrences, description: note || undefined }, photos },
-      {
-        onSuccess: (complaint) => {
-          // Close out the inspection against the just-raised complaint.
-          submitInspection.mutate({ occurrences, complaintId: complaint.id });
-          onDone();
-        },
-      },
-    );
-  }
 
   // Surface the calendar trigger in the shared header bar instead of the page
   // body — cleared on unmount so it doesn't linger on other pages.
@@ -242,9 +211,6 @@ export default function InspectionsPage() {
                           canComplete={false}
                           expandGroups
                           inspectMode
-                          onInspectSubmit={handleInspectSubmit}
-                          onInspectComplaint={handleInspectComplaint}
-                          inspectPending={inspectPending}
                         />
                       ) : (
                         <CardSections sections={areaSections} today={today} />
@@ -324,9 +290,6 @@ export default function InspectionsPage() {
                         canComplete={false}
                         expandGroups
                         inspectMode
-                        onInspectSubmit={handleInspectSubmit}
-                        onInspectComplaint={handleInspectComplaint}
-                        inspectPending={inspectPending}
                       />
                     ) : (
                       <CardSections sections={areaSections} today={today} mobile />

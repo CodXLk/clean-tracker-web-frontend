@@ -160,6 +160,36 @@ export function TaskInfoPopup({ task, memberAreas = [], onClose }: TaskInfoPopup
             </div>
           )}
 
+          {task.inspected &&
+            (task.inspectionRating != null || task.inspectionNote || task.inspectionPhotoIds.length > 0) && (
+              <div className="rounded-xl border border-success/25 bg-success/[0.04] p-3">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-success">
+                  Inspection{task.inspectionRating != null ? ` · rated ${task.inspectionRating}/10` : ""}
+                </p>
+                {task.inspectionNote && (
+                  <p className="whitespace-pre-wrap text-sm text-on-surface">{task.inspectionNote}</p>
+                )}
+                {task.inspectionPhotoIds.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {task.inspectionPhotoIds.map((id) => {
+                      const url = `/api${ENDPOINTS.tasks.inspectionPhoto(id)}`;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setLightboxUrl(url)}
+                          className="h-16 w-16 overflow-hidden rounded-lg border border-grey-200 transition-transform hover:scale-105"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={url} alt="Inspection" className="h-full w-full object-cover" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
           {reviewDay && (reviewDay.photos.length > 0 || reviewDay.note) ? (
             <div className="rounded-xl border border-primary/20 bg-primary/[0.03] p-3">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-primary">

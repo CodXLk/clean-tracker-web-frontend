@@ -24,6 +24,7 @@ import type { TaskOccurrence } from "@/features/tasks/schemas/task.schema";
 import { cn } from "@/lib/utils/cn";
 import { getErrorMessage } from "@/features/users/hooks/useCreateUser";
 import { MAX_PHOTOS_PER_STAGE, fitToStageLimit, preparePhotos } from "@/features/tasks/lib/photoLimits";
+import { InspectionActions } from "@/features/inspections/components/InspectionActions";
 
 /** Stable selection key: redos are keyed by their redoId, regular tasks by taskId. */
 function occKey(task: TaskOccurrence): string {
@@ -34,8 +35,6 @@ function occKey(task: TaskOccurrence): string {
 function isDone(task: TaskOccurrence, inspect: boolean): boolean {
   return inspect ? !!task.inspected : task.status === "COMPLETED";
 }
-
-const RATINGS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 interface AreaGroup {
   areaId: string;
@@ -60,22 +59,8 @@ interface TaskListViewProps {
   groupAreas?: boolean;
   /** Supervisor mode: keep areas separate but nest them under a group heading (group → area → tasks). */
   expandGroups?: boolean;
-  /** Supervisor inspection mode: inline select + rate/complaint/complete (mirrors cleaner completion). */
+  /** Supervisor inspection mode: inline select + rating/note/photos → complaint or complete inspection. */
   inspectMode?: boolean;
-  /** Submit an inspection for the selected occurrences (rating optional). */
-  onInspectSubmit?: (
-    occurrences: { taskId: string; date: string }[],
-    rating: number | undefined,
-    onDone: () => void,
-  ) => void;
-  /** Raise a complaint for the selected occurrences with a note + photos. */
-  onInspectComplaint?: (
-    occurrences: { taskId: string; date: string }[],
-    note: string,
-    photos: File[],
-    onDone: () => void,
-  ) => void;
-  inspectPending?: boolean;
 }
 
 /** Floor-grouped list of areas with their tasks as a nested sub-list, with area-wise and
@@ -87,9 +72,6 @@ export function TaskListView({
   groupAreas = false,
   expandGroups = false,
   inspectMode = false,
-  onInspectSubmit,
-  onInspectComplaint,
-  inspectPending = false,
 }: TaskListViewProps) {
   const completeTasks = useCompleteTasks();
   const saveDraftPhotos = useSaveDraftPhotos();
@@ -103,9 +85,6 @@ export function TaskListView({
   const [note, setNote] = useState("");
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
-  // Inspection-mode panel state (rating optional; photos are complaint evidence).
-  const [rating, setRating] = useState<number | null>(null);
-  const [inspectPhotos, setInspectPhotos] = useState<File[]>([]);
   // Task whose details popup is open (info icon).
   const [infoTask, setInfoTask] = useState<TaskOccurrence | null>(null);
 
@@ -113,12 +92,6 @@ export function TaskListView({
   const beforeGalleryInputRef = useRef<HTMLInputElement>(null);
   const afterCameraInputRef = useRef<HTMLInputElement>(null);
   const afterGalleryInputRef = useRef<HTMLInputElement>(null);
-  const inspectPhotoInputRef = useRef<HTMLInputElement>(null);
-
-  const inspectPreviews = useMemo(() => inspectPhotos.map((f) => URL.createObjectURL(f)), [inspectPhotos]);
-  useEffect(() => {
-    return () => inspectPreviews.forEach((url) => URL.revokeObjectURL(url));
-  }, [inspectPreviews]);
 
   const areaGroups = useMemo<AreaGroup[]>(() => {
     const map = new Map<string, AreaGroup>();
@@ -206,8 +179,6 @@ export function TaskListView({
   useEffect(() => {
     setSelectedIds(new Set());
     setNote("");
-    setRating(null);
-    setInspectPhotos([]);
   }, [selectedFloor]);
 
   // Resolve the current selection into concrete task occurrences (fanning an area-group row
@@ -306,8 +277,6 @@ export function TaskListView({
     completeTasks.reset();
     setSelectedIds(new Set());
     setNote("");
-    setRating(null);
-    setInspectPhotos([]);
   }
 
   // Occurrences for the current selection (non-redo) as inspection refs.
@@ -332,23 +301,6 @@ export function TaskListView({
       },
       { onSuccess: resetSelection },
     );
-  }
-
-  function handleInspectComplete() {
-    const refs = inspectRefs();
-    if (refs.length === 0 || !onInspectSubmit) return;
-    onInspectSubmit(refs, rating ?? undefined, resetSelection);
-  }
-
-  function handleInspectComplaint() {
-    const refs = inspectRefs();
-    if (refs.length === 0 || !onInspectComplaint) return;
-    onInspectComplaint(refs, note.trim(), inspectPhotos, resetSelection);
-  }
-
-  function handleInspectPhotosPicked(fileList: FileList | null) {
-    if (!fileList || fileList.length === 0) return;
-    setInspectPhotos((prev) => [...prev, ...Array.from(fileList)]);
   }
 
   const hasSelection = selectedIds.size > 0;
@@ -604,17 +556,6 @@ export function TaskListView({
           e.target.value = "";
         }}
       />
-      <input
-        ref={inspectPhotoInputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={(e) => {
-          handleInspectPhotosPicked(e.target.files);
-          e.target.value = "";
-        }}
-      />
 
       {/* Completion panel — mobile bottom sheet; desktop centered card. No backdrop so the
           cleaner can keep adjusting the selection behind it. */}
@@ -644,96 +585,7 @@ export function TaskListView({
               </button>
             </div>
 
-            {inspectMode && (
-              <>
-                <div className="mb-3">
-                  <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-grey-500">
-                    Rating <span className="text-grey-400">(optional)</span>
-                  </p>
-                  <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
-                    {RATINGS.map((value) => (
-                      <button
-                        key={value}
-                        type="button"
-                        onClick={() => setRating((prev) => (prev === value ? null : value))}
-                        aria-pressed={rating === value}
-                        className={cn(
-                          "rounded-xl border py-2 text-sm font-medium transition-colors",
-                          rating === value
-                            ? "border-primary bg-primary text-white"
-                            : "border-grey-300 text-on-surface hover:bg-grey-100",
-                        )}
-                      >
-                        {value}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <textarea
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Add a note (required when raising a complaint)"
-                  rows={2}
-                  maxLength={2048}
-                  className="mb-3 w-full resize-none rounded-xl border border-grey-300 p-3 text-sm text-on-surface outline-none focus:border-primary"
-                />
-
-                <div className="mb-3">
-                  <button
-                    type="button"
-                    onClick={() => inspectPhotoInputRef.current?.click()}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-grey-300 py-2.5 text-sm font-medium text-grey-700 transition-colors hover:bg-grey-50"
-                  >
-                    <ImagePlus size={18} /> Add photos{inspectPhotos.length > 0 ? ` (${inspectPhotos.length})` : ""}
-                  </button>
-                  {inspectPhotos.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {inspectPreviews.map((url, index) => (
-                        <div key={url} className="relative h-16 w-16 overflow-hidden rounded-lg">
-                          <button
-                            type="button"
-                            onClick={() => setLightboxUrl(url)}
-                            aria-label="View photo full screen"
-                            className="block h-full w-full"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={url} alt="" className="h-full w-full object-cover" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setInspectPhotos((prev) => prev.filter((_, i) => i !== index))}
-                            aria-label="Remove photo"
-                            className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-0.5 text-white"
-                          >
-                            <X size={12} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={handleInspectComplaint}
-                    disabled={inspectPending}
-                    className="flex-1 rounded-xl bg-[#ED5F25] py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-                  >
-                    Mark as Complaint
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleInspectComplete}
-                    disabled={inspectPending}
-                    className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-                  >
-                    {inspectPending ? "Saving…" : "Complete Inspection"}
-                  </button>
-                </div>
-              </>
-            )}
+            {inspectMode && <InspectionActions occurrences={inspectRefs()} onDone={resetSelection} />}
 
             {!inspectMode && (
               <>

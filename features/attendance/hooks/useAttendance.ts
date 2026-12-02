@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { clientApi } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
 import { getCurrentPosition } from "@/lib/geolocation";
@@ -43,6 +43,38 @@ export function useMySites(date?: string) {
   });
 }
 
+/**
+ * Shows a check-in/out in the cached "my sites" lists straight away, so the app can move on (e.g. to
+ * Tasks) without waiting for a refetch; the background refetch then brings the full server view.
+ */
+function applySessionToMySites(queryClient: QueryClient, log: AttendanceLog) {
+  queryClient.setQueriesData<CleanerSite[]>({ queryKey: [...attendanceKeys.all, "my-sites"] }, (sites) =>
+    sites?.map((s) =>
+      s.siteId !== log.siteId
+        ? s
+        : {
+            ...s,
+            date: log.occurrenceDate,
+            status: log.status,
+            checkInAt: log.checkInAt ?? null,
+            checkOutAt: log.checkOutAt ?? null,
+            pausedAt: log.pausedAt ?? null,
+            lastPingAt: log.lastPingAt ?? s.lastPingAt,
+            sessionType: log.sessionType ?? null,
+            workOrderId: log.workOrderId ?? null,
+            poId: log.poId ?? null,
+            sessionScheduledEndAt: log.scheduledEndAt ?? null,
+            pausedMinutes: log.pausedMinutes ?? 0,
+            pauseRecheckAt: null,
+            closeReason: log.closeReason ?? null,
+            checkedOutBy: log.checkedOutBy ?? null,
+          },
+    ),
+  );
+}
+
+// onSuccess deliberately doesn't return the refetch promise: mutateAsync would otherwise wait for every
+// attendance query to reload before the caller could navigate.
 export function useCheckIn() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -50,7 +82,10 @@ export function useCheckIn() {
       const { data } = await clientApi.post(ENDPOINTS.attendance.checkIn, payload);
       return AttendanceLogSchema.parse(data);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: attendanceKeys.all }),
+    onSuccess: (log) => {
+      applySessionToMySites(queryClient, log);
+      void queryClient.invalidateQueries({ queryKey: attendanceKeys.all });
+    },
   });
 }
 
@@ -61,7 +96,10 @@ export function useCheckOut() {
       const { data } = await clientApi.post(ENDPOINTS.attendance.checkOut, payload);
       return AttendanceLogSchema.parse(data);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: attendanceKeys.all }),
+    onSuccess: (log) => {
+      applySessionToMySites(queryClient, log);
+      void queryClient.invalidateQueries({ queryKey: attendanceKeys.all });
+    },
   });
 }
 

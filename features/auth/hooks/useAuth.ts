@@ -1,11 +1,12 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query";
+import { hashKey, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { clientApi } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { meQueryKey } from "@/features/auth/hooks/useMe";
+import { UserSchema } from "@/features/users/schemas/user.schema";
 import type {
   LoginInput,
   AccountSetupInput,
@@ -18,10 +19,22 @@ interface LoginResult {
   user: { id: string; name: string; role: string };
   requiresRoleSelection: boolean;
   availableRoles: string[];
+  /** The full profile (same as /api/auth/me) once a role is active. */
+  me?: unknown;
 }
+
+/** Seeds the /me query from an auth response so the first screen doesn't wait on another request. */
+function primeMe(queryClient: QueryClient, me: unknown): boolean {
+  const parsed = UserSchema.safeParse(me);
+  if (parsed.success) queryClient.setQueryData(meQueryKey, parsed.data);
+  return parsed.success;
+}
+
+const meQueryHash = hashKey(meQueryKey);
 
 export function useLogin() {
   const setUser = useAuthStore((s) => s.setUser);
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: LoginInput): Promise<LoginResult> => {
       const { data } = await clientApi.post(ENDPOINTS.auth.login, input);
@@ -30,13 +43,16 @@ export function useLogin() {
     // Only mark the session authenticated once a role is active. Multi-role users stay
     // "pending" until they pick a role via useSelectRole.
     onSuccess: (data) => {
-      if (!data.requiresRoleSelection) setUser(data.user);
+      if (data.requiresRoleSelection) return;
+      setUser(data.user);
+      primeMe(queryClient, data.me);
     },
   });
 }
 
 interface SelectRoleResult {
   user: { id: string; name: string; role: string };
+  me?: unknown;
 }
 
 export function useSelectRole() {
@@ -49,25 +65,27 @@ export function useSelectRole() {
     },
     onSuccess: (data) => {
       setUser(data.user);
-      // The active role changed, so any role-scoped cached data (incl. /me) must be refetched.
-      queryClient.invalidateQueries();
+      // The active role changed, so every role-scoped cached query is stale. /me comes straight
+      // from the response when it parses; otherwise it's refetched with the rest.
+      const primed = primeMe(queryClient, data.me);
+      queryClient.invalidateQueries({ predicate: (q) => !(primed && q.queryHash === meQueryHash) });
     },
   });
 }
 
 export function useLogout() {
   const clear = useAuthStore((s) => s.clear);
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
       await clientApi.post(ENDPOINTS.auth.logout);
     },
-    // Clear local session AND the React Query cache regardless of the API result, so the next
-    // login starts fresh (otherwise the previous user's cached /me + role-scoped data is served
-    // stale until a manual refresh).
+    // Leave with a full page load rather than clearing the React Query cache in place. Clearing
+    // it while the dashboard is still mounted made every visible query refetch without a session
+    // (401 → failed refresh → a second redirect), which is what made sign-out slow. A fresh page
+    // load also guarantees the next user never sees the previous user's cached data.
     onSettled: () => {
       clear();
-      queryClient.clear();
+      window.location.replace("/login");
     },
   });
 }

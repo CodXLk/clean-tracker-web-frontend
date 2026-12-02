@@ -35,11 +35,13 @@ export async function POST(request: NextRequest) {
     // Return non-sensitive display info; tokens are only ever set in HTTP-only cookies.
     // When role selection is required the cookie holds a "pending" token (no refresh token yet)
     // that only permits /auth/select-role and /auth/me until a role is activated.
+    // `me` is the same profile /api/auth/me returns, so the app can show it without refetching.
     const res = NextResponse.json(
       {
         user: { id: user.id, name: [user.firstName, user.lastName].filter(Boolean).join(" "), role: user.role },
         requiresRoleSelection: !!requiresRoleSelection,
         availableRoles: availableRoles ?? [],
+        ...(requiresRoleSelection ? {} : { me: user }),
       },
       { status: 200 },
     );
