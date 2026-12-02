@@ -384,7 +384,7 @@ function SidebarContent({ onLinkClick }: { onLinkClick?: () => void }) {
   const canSwitchRole = (me.data?.roles?.length ?? 0) > 1;
 
   function handleLogout() {
-    logout.mutate(undefined, { onSettled: () => router.replace("/login") });
+    logout.mutate();
   }
 
   useEffect(() => {

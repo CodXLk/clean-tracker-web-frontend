@@ -17,7 +17,8 @@ export const ComplaintTaskSchema = z.object({
 });
 
 export const ComplaintEventSchema = z.object({
-  action: z.enum(["CREATED", "COMPLETED", "REOPENED", "RESOLVED", "REDO_SCHEDULED", "FEEDBACK"]),
+  // A plain string so a newer action (e.g. NOTE_UPDATED) never breaks parsing the list.
+  action: z.string(),
   fromStatus: z.string().nullish(),
   toStatus: z.string().nullish(),
   actorName: z.string().nullish(),

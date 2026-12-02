@@ -74,6 +74,18 @@ export function useReopenComplaint() {
   });
 }
 
+/** Edit a complaint's note: management, the person who raised it, or a supervisor of the site. */
+export function useUpdateComplaintNote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, note }: { id: string; note: string }): Promise<Complaint> => {
+      const { data } = await clientApi.patch(ENDPOINTS.complaints.note(id), { note: note.trim() });
+      return ComplaintSchema.parse(data);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: complaintKeys.all }),
+  });
+}
+
 /** Client: feedback on a resolved complaint. */
 export function useComplaintFeedback() {
   const queryClient = useQueryClient();

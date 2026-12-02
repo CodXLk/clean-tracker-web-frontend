@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle, CheckCircle2, Clock, MessageSquare, Plus } from "lucide-react";
 import { useIsDrawerNav } from "@/components/layout/AppNav";
 import { AdminStatCard } from "@/components/admin/AdminStatCard";
@@ -16,7 +17,7 @@ import { AdminSiteFilter } from "@/components/shared/AdminSiteFilter";
 import { ComplaintRow } from "@/features/complaints/components/ComplaintRow";
 import { AdminComplaintDetailModal } from "@/features/complaints/components/AdminComplaintDetailModal";
 import { ClientComplaintModal } from "@/features/complaints/components/ClientComplaintModal";
-import { useComplaintFeedback, useReopenComplaint } from "@/features/complaints/hooks/useClientComplaints";
+import { useComplaintFeedback, useReopenComplaint, useUpdateComplaintNote } from "@/features/complaints/hooks/useClientComplaints";
 import { useComplaints } from "@/features/complaints/hooks/useComplaints";
 import { useResolveComplaint } from "@/features/complaints/hooks/useResolveComplaint";
 import { useCompleteComplaint } from "@/features/complaints/hooks/useCompleteComplaint";
@@ -67,14 +68,32 @@ function pad(n: number): string {
 }
 
 export default function ComplaintsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <LoadingSpinner size={32} />
+        </div>
+      }
+    >
+      <ComplaintsContent />
+    </Suspense>
+  );
+}
+
+function ComplaintsContent() {
   const useDrawerNav = useIsDrawerNav();
-  const { data, isLoading, isError } = useComplaints();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { data, isLoading, isError, isFetching, refetch } = useComplaints();
   const resolveComplaintMutation = useResolveComplaint();
   const completeComplaintMutation = useCompleteComplaint();
   const role = useMe().data?.role;
   const isClient = role === "CLIENT";
   const reopenMutation = useReopenComplaint();
   const feedbackMutation = useComplaintFeedback();
+  const noteMutation = useUpdateComplaintNote();
   // /admin/complaints?new=1 (from the client dashboard) opens the new-complaint form straight away.
   const [newOpen, setNewOpen] = useState<boolean>(
     () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1",
@@ -84,18 +103,30 @@ export default function ComplaintsPage() {
   const [filter, setFilter] = useState<FilterOption>("All");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Complaint | null>(null);
-  // Deep link from the dashboard overview: /admin/complaints?complaint=<id> opens that complaint.
-  const [deepLinkId, setDeepLinkId] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("complaint"),
-  );
+  // Deep link (dashboard, notifications, banners): ?complaint=<id> opens that complaint, also when this
+  // page is already open. The param is cleared on close so the same link opens it again.
+  const linkedId = searchParams.get("complaint");
+  const [openedLinkId, setOpenedLinkId] = useState<string | null>(null);
+  if (linkedId !== openedLinkId && data) {
+    const linked = linkedId ? data.complaints.find((c) => c.id === linkedId) : undefined;
+    if (!linkedId) {
+      setOpenedLinkId(null);
+    } else if (linked) {
+      setOpenedLinkId(linkedId);
+      setSelected(linked);
+    }
+  }
+  // A brand-new complaint may not be in the cached list yet: fetch once more (once per link).
+  const linkedMissing =
+    !!linkedId && !!data && !isFetching && linkedId !== openedLinkId && !data.complaints.some((c) => c.id === linkedId);
+  const refetchedForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linkedMissing || refetchedForRef.current === linkedId) return;
+    refetchedForRef.current = linkedId;
+    void refetch();
+  }, [linkedMissing, linkedId, refetch]);
 
   const allComplaints = useMemo(() => data?.complaints ?? [], [data]);
-
-  if (deepLinkId && data) {
-    setDeepLinkId(null);
-    const linked = data.complaints.find((c) => c.id === deepLinkId);
-    if (linked) setSelected(linked);
-  }
 
   // Only show complaints for the active (checked-in or selected) site. Clients see all of their own.
   const siteScoped = useMemo(
@@ -142,7 +173,12 @@ export default function ComplaintsPage() {
     resolveComplaintMutation.reset();
     reopenMutation.reset();
     feedbackMutation.reset();
+    noteMutation.reset();
     setSelected(complaint);
+  }
+
+  function handleUpdateNote(id: string, note: string) {
+    return noteMutation.mutateAsync({ id, note }).then((updated) => setSelected(updated));
   }
 
   function handleReopen(id: string, note: string) {
@@ -166,7 +202,14 @@ export default function ComplaintsPage() {
   function closeComplaint() {
     completeComplaintMutation.reset();
     resolveComplaintMutation.reset();
+    noteMutation.reset();
     setSelected(null);
+    if (linkedId) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("complaint");
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    }
   }
 
   function handleResolve(id: string) {
@@ -384,12 +427,15 @@ export default function ComplaintsPage() {
           completeComplaintMutation.error ??
           resolveComplaintMutation.error ??
           reopenMutation.error ??
-          feedbackMutation.error
+          feedbackMutation.error ??
+          noteMutation.error
         }
         onReopen={handleReopen}
         reopening={reopenMutation.isPending}
         onFeedback={handleFeedback}
         savingFeedback={feedbackMutation.isPending}
+        onUpdateNote={handleUpdateNote}
+        savingNote={noteMutation.isPending}
       />
 
       {isClient && (

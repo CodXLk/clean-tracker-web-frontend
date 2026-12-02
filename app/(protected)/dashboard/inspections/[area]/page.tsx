@@ -12,10 +12,9 @@ import {
   useMyTasks,
   useCompleteTasks,
   useCompleteForInspection,
-  useSubmitInspection,
   useTaskHistory,
 } from "@/features/tasks/hooks/useTasks";
-import { useCreateComplaint } from "@/features/complaints/hooks/useCreateComplaint";
+import { InspectionActions } from "@/features/inspections/components/InspectionActions";
 import { useMySites } from "@/features/attendance/hooks/useAttendance";
 import { inSessionContext, sessionContextOf } from "@/features/attendance/lib/checkInEntries";
 import { useMe } from "@/features/auth/hooks/useMe";
@@ -28,7 +27,6 @@ import { getErrorMessage } from "@/features/users/hooks/useCreateUser";
 import { MAX_PHOTOS_PER_STAGE, fitToStageLimit, preparePhotos } from "@/features/tasks/lib/photoLimits";
 import { formatDate } from "@/lib/utils/format";
 
-const RATINGS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 const STATUS_LABEL_MAP: Record<TaskStatus, string> = {
   SCHEDULED: "Scheduled",
@@ -81,8 +79,6 @@ export default function AreaInspectionPage({ params }: AreaInspectionPageProps) 
   const { data: sites = [] } = useMySites(date);
   const completeTasks = useCompleteTasks();
   const completeForInspection = useCompleteForInspection();
-  const submitInspection = useSubmitInspection();
-  const createComplaint = useCreateComplaint();
 
   const role = useMe().data?.role;
   // Management (SUPER_ADMIN/COMPANY_ADMIN/CLIENT_SERVICE_MANAGER) gets the same
@@ -95,7 +91,6 @@ export default function AreaInspectionPage({ params }: AreaInspectionPageProps) 
   const [note, setNote] = useState("");
   const [beforePhotos, setBeforePhotos] = useState<File[]>([]);
   const [afterPhotos, setAfterPhotos] = useState<File[]>([]);
-  const [rating, setRating] = useState<number | null>(null);
   const [completeBlockedError, setCompleteBlockedError] = useState<string | null>(null);
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
   const [fullscreenPhotoUrl, setFullscreenPhotoUrl] = useState<string | null>(null);
@@ -245,13 +240,10 @@ export default function AreaInspectionPage({ params }: AreaInspectionPageProps) 
     setPhotoNotice(null);
     completeTasks.reset();
     completeForInspection.reset();
-    submitInspection.reset();
-    createComplaint.reset();
     setSelectedIds(new Set());
     setNote("");
     setBeforePhotos([]);
     setAfterPhotos([]);
-    setRating(null);
     setDragPosition(null);
     setCompleteBlockedError(null);
     setFullscreenPhotoUrl(null);
@@ -294,7 +286,7 @@ export default function AreaInspectionPage({ params }: AreaInspectionPageProps) 
       },
       {
         // Keep the selection open — once the refetch lands the task(s) show as COMPLETED
-        // and this same panel switches to the rating/complaint inspection actions.
+        // and this same panel switches to the inspection actions.
         onSuccess: () => {
           setNote("");
           setPhotoNotice(null);
@@ -305,73 +297,13 @@ export default function AreaInspectionPage({ params }: AreaInspectionPageProps) 
     );
   }
 
-  function handleCompleteInspection() {
-    // Redo occurrences are completed by cleaners, not inspected directly.
-    const selected = tasks.filter((t) => selectedIds.has(occKey(t)) && !t.isRedo);
-    if (selected.length === 0) return;
-    submitInspection.mutate(
-      {
-        occurrences: selected.map((t) => ({ taskId: t.taskId as string, date: t.occurrenceDate })),
-        rating: rating ?? undefined,
-      },
-      { onSuccess: resetActionState },
-    );
-  }
-
-  // Closes out the inspection (links it to the just-created complaint) after the complaint
-  // itself is already raised. This runs "fire and forget" from the panel's perspective —
-  // the complaint is the primary action and has already succeeded by the time this is
-  // called, so a failure here (logged, not thrown at the user) must not leave the panel
-  // stuck open, since retrying the visible button would re-raise a duplicate complaint.
-  function closeInspectionForComplaint(
-    selected: TaskOccurrence[],
-    complaintId: string,
-  ) {
-    submitInspection.mutate(
-      {
-        occurrences: selected.map((t) => ({ taskId: t.taskId as string, date: t.occurrenceDate })),
-        complaintId,
-      },
-      {
-        onError: (error) => {
-          console.error("Failed to close out inspection for complaint", complaintId, error);
-          // Logged only — don't surface it as the panel's error the next time it opens.
-          submitInspection.reset();
-        },
-      },
-    );
-  }
-
-  function handleComplaint() {
-    const selected = tasks.filter((t) => selectedIds.has(occKey(t)) && !t.isRedo);
-    if (selected.length === 0) return;
-    createComplaint.mutate(
-      {
-        input: {
-          occurrences: selected.map((t) => ({ taskId: t.taskId as string, date: t.occurrenceDate })),
-          description: note.trim() || undefined,
-        },
-        photos: [...beforePhotos, ...afterPhotos],
-      },
-      {
-        onSuccess: (complaint) => {
-          resetActionState();
-          closeInspectionForComplaint(selected, complaint.id);
-        },
-      },
-    );
-  }
-
-  const supervisorPending =
-    submitInspection.isPending ||
-    createComplaint.isPending ||
-    completeForInspection.isPending;
+  const supervisorPending = completeForInspection.isPending;
   const hasSelection = selectedIds.size > 0;
-  const actionError = completeTasks.error ?? completeForInspection.error ?? submitInspection.error ?? createComplaint.error ?? null;
+  const actionError = completeTasks.error ?? completeForInspection.error ?? null;
 
   // Completion photos are shown read-only when exactly one already-completed task is
   // selected — reviewing what the cleaner uploaded, distinct from the supervisor's own
-  // new complaint photos below.
+  // new inspection photos below.
   const singleSelectedTask = useMemo(() => {
     if (!isSupervisor || selectedIds.size !== 1) return null;
     const [key] = selectedIds;
@@ -756,6 +688,17 @@ export default function AreaInspectionPage({ params }: AreaInspectionPageProps) 
               </div>
             )}
 
+            {/* Completed tasks: inspect them (rating, note, photos → complaint or complete).
+                Otherwise: complete them first (supervisor) or as the cleaner, with before/after photos. */}
+            {isSupervisor && allSelectedCompleted ? (
+              <InspectionActions
+                occurrences={selectedTasksForSupervisor
+                  .filter((t) => !t.isRedo && t.taskId)
+                  .map((t) => ({ taskId: t.taskId as string, date: t.occurrenceDate }))}
+                onDone={resetActionState}
+              />
+            ) : (
+            <>
             {/* Add before/after photos */}
             {((["before", "after"] as const)).map((stage) => {
               const isBefore = stage === "before";
@@ -841,62 +784,6 @@ export default function AreaInspectionPage({ params }: AreaInspectionPageProps) 
             )}
 
             {isSupervisor ? (
-              allSelectedCompleted ? (
-                <div className="flex flex-col gap-3">
-                  <div>
-                    <p className="mb-1.5 text-sm font-medium text-on-surface">
-                      Inspection Rating <span className="text-grey-500">(optional)</span>
-                    </p>
-                    <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
-                      {RATINGS.map((value) => (
-                        <button
-                          key={value}
-                          type="button"
-                          onClick={() => setRating((prev) => (prev === value ? null : value))}
-                          aria-pressed={rating === value}
-                          className={cn(
-                            "rounded-xl border py-2 text-sm font-medium transition-colors",
-                            rating === value
-                              ? "border-primary bg-primary text-white"
-                              : "border-grey-300 text-on-surface hover:bg-grey-100",
-                          )}
-                        >
-                          {value}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {rating === null ? (
-                    <>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={handleComplaint}
-                          disabled={supervisorPending}
-                          className="flex-1 rounded-xl bg-[#ED5F25] py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-                        >
-                          {createComplaint.isPending ? "Submitting…" : "Mark as Complaint"}
-                        </button>
-                        <button
-                          onClick={handleCompleteInspection}
-                          disabled={supervisorPending}
-                          className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-                        >
-                          {submitInspection.isPending ? "Saving…" : "Complete Inspection"}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <button
-                      onClick={handleCompleteInspection}
-                      disabled={supervisorPending}
-                      className="w-full rounded-xl bg-primary py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-                    >
-                      {submitInspection.isPending ? "Saving…" : "Complete Inspection"}
-                    </button>
-                  )}
-                </div>
-              ) : (
                 <div className="flex flex-col gap-3">
                   <p className="text-sm text-grey-600">
                     This task isn&apos;t completed yet. Add photos above if needed, then complete it before you can inspect it.
@@ -909,7 +796,6 @@ export default function AreaInspectionPage({ params }: AreaInspectionPageProps) 
                     {completeForInspection.isPending ? "Completing…" : "Complete Task"}
                   </button>
                 </div>
-              )
             ) : (
               <>
                 {completeBlockedError && !hasCheckedInToAreaSiteToday && (
@@ -926,6 +812,8 @@ export default function AreaInspectionPage({ params }: AreaInspectionPageProps) 
                   {completeTasks.isPending ? "Completing…" : "Complete"}
                 </button>
               </>
+            )}
+            </>
             )}
           </div>
         </div>

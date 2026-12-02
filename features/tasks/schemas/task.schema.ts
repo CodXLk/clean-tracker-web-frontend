@@ -83,6 +83,10 @@ export const TaskOccurrenceSchema = z.object({
   inspected: z.boolean().optional().default(false),
   /** Set only when the inspection was closed via a 1-10 rating. */
   inspectionRating: z.number().nullable().optional(),
+  /** The supervisor's note when completing the inspection (complaints keep their own note). */
+  inspectionNote: z.string().nullable().optional(),
+  /** Photos the supervisor attached when completing the inspection. */
+  inspectionPhotoIds: z.array(z.string().uuid()).nullish().transform((v) => v ?? []),
   /** Cleaner-uploaded completion photo IDs — populated only when COMPLETED with photos. */
   completionPhotoIds: z.array(z.string().uuid()).optional().default([]),
 });

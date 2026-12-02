@@ -1,4 +1,4 @@
-import { getCurrentPosition } from "@/lib/geolocation";
+import { getRecentPosition } from "@/lib/geolocation";
 import { isNfcSupported, readNfcTag } from "@/lib/nfc";
 import type { CheckInPayload, CleanerSite } from "@/features/attendance/schemas/attendance.schema";
 
@@ -23,7 +23,7 @@ export async function acquireCheckInPayload(
   if (!site.hasCoordinates) {
     throw new Error("This site has no NFC tag or map location set up. Please contact your supervisor.");
   }
-  const pos = await getCurrentPosition();
+  const pos = await getRecentPosition();
   return {
     siteId: site.siteId,
     method: "GEO",

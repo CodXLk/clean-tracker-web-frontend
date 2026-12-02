@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X, MessageSquare, User, Camera, ImagePlus, ShieldAlert, Star, History, RotateCcw } from "lucide-react";
+import { X, MessageSquare, User, Users, Camera, ImagePlus, ShieldAlert, Star, History, RotateCcw, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { isAdminRole } from "@/lib/auth/roles";
 import { PriorityBadge } from "@/components/shared/PriorityBadge";
 import { ImageLightbox } from "@/components/shared/ImageLightbox";
 import type { Complaint } from "@/features/complaints/types";
-import { formatDateTime } from "@/lib/utils/format";
+import { formatDate, formatDateTime } from "@/lib/utils/format";
 
 interface AdminComplaintDetailModalProps {
   open:      boolean;
@@ -25,6 +26,9 @@ interface AdminComplaintDetailModalProps {
   /** Client: feedback on their resolved complaint. */
   onFeedback?: (id: string, feedback: string, rating?: number) => void;
   savingFeedback?: boolean;
+  /** Management, the raiser or a site supervisor: correct the note. Resolves once saved. */
+  onUpdateNote?: (id: string, note: string) => Promise<unknown>;
+  savingNote?: boolean;
 }
 
 /** How long after resolution a client may still reopen their complaint (matches the backend). */
@@ -48,6 +52,7 @@ const ACTION_LABEL: Record<string, string> = {
   RESOLVED: "Resolved",
   REDO_SCHEDULED: "Redo scheduled",
   FEEDBACK: "Client feedback",
+  NOTE_UPDATED: "Note edited",
 };
 
 function errorMessage(error: unknown): string | null {
@@ -88,8 +93,12 @@ export function AdminComplaintDetailModal({
   reopening,
   onFeedback,
   savingFeedback,
+  onUpdateNote,
+  savingNote,
 }: AdminComplaintDetailModalProps) {
   const [note, setNote] = useState("");
+  const [editingNote, setEditingNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopenNote, setReopenNote] = useState("");
   // Fixed when the modal opens, for the client's reopen window.
@@ -127,6 +136,7 @@ export function AdminComplaintDetailModal({
     setPhotos([]);
     setReopenOpen(false);
     setReopenNote("");
+    setEditingNote(false);
     setFeedback(complaint?.clientFeedback ?? "");
     setRating(complaint?.clientRating ?? undefined);
   }
@@ -145,6 +155,17 @@ export function AdminComplaintDetailModal({
     && openedAt - new Date(complaint.resolvedAt).getTime() <= CLIENT_REOPEN_DAYS * 24 * 60 * 60 * 1000;
   const canClientReopen = role === "CLIENT" && !!onReopen
     && (complaint.status === "closed" || (complaint.status === "resolved" && resolvedRecently));
+  // Cleaners can't edit; once resolved only management can (the server enforces the same rules).
+  const canEditNote = !!onUpdateNote && !!role && role !== "CLEANER" && role !== "OUTSOURCE_CLEANER"
+    && (complaint.status !== "resolved" || isAdminRole(role));
+  const cleanerNames = complaint.cleaners
+    .map((c) => [c.firstName, c.lastName].filter(Boolean).join(" "))
+    .filter(Boolean);
+
+  function saveNote() {
+    if (!complaint || !onUpdateNote) return;
+    onUpdateNote(complaint.id, noteDraft).then(() => setEditingNote(false), () => undefined);
+  }
 
   const clientReopenBlock = canClientReopen ? (
     <div className="flex flex-col gap-2">
@@ -236,10 +257,56 @@ export function AdminComplaintDetailModal({
           <h3 className="text-base font-semibold text-on-surface">{complaint.title}</h3>
 
           <div className="mt-3">
-            <p className="text-xs font-medium text-grey-500">Reported issue</p>
-            <p className="mt-1 whitespace-pre-line text-sm text-on-surface">
-              {complaint.description?.trim() ? complaint.description : "No note was added."}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-grey-500">Note</p>
+              {canEditNote && !editingNote && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNoteDraft(complaint.description ?? "");
+                    setEditingNote(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink transition-colors hover:bg-grey-100"
+                >
+                  <Pencil size={12} aria-hidden="true" /> Edit note
+                </button>
+              )}
+            </div>
+            {editingNote ? (
+              <div className="mt-1 flex flex-col gap-2">
+                <textarea
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  rows={3}
+                  maxLength={2048}
+                  autoFocus
+                  aria-label="Complaint note"
+                  className="w-full resize-none rounded-xl border border-grey-300 p-3 text-sm text-on-surface outline-none focus:border-primary"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={savingNote}
+                    onClick={() => setEditingNote(false)}
+                    className="h-9 rounded-xl border border-grey-300 px-4 text-sm font-medium text-on-surface transition-colors hover:bg-grey-100 disabled:opacity-60"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingNote || !noteDraft.trim()}
+                    onClick={saveNote}
+                    className="h-9 rounded-xl bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary-variant disabled:opacity-60"
+                  >
+                    {savingNote ? "Saving…" : "Save note"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-1 whitespace-pre-line text-sm text-on-surface">
+                {complaint.description?.trim() ? complaint.description : "No note was added."}
+              </p>
+            )}
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-4">
@@ -267,17 +334,14 @@ export function AdminComplaintDetailModal({
                 </span>
               </div>
             </div>
-            {complaint.assignedTo && (
+            {role !== "CLIENT" && (
               <div>
-                <p className="text-xs font-medium text-grey-500">Assigned To</p>
-                <div className="mt-1 flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-xs font-semibold text-ink">
-                    {complaint.assignedTo
-                      .split(" ")
-                      .map((p) => p[0])
-                      .join("")}
-                  </div>
-                  <span className="text-sm text-on-surface">{complaint.assignedTo}</span>
+                <p className="text-xs font-medium text-grey-500">Raised For</p>
+                <div className="mt-1 flex items-start gap-2">
+                  <Users size={16} className="mt-0.5 shrink-0 text-grey-500" aria-hidden="true" />
+                  <span className="text-sm text-on-surface">
+                    {cleanerNames.length > 0 ? cleanerNames.join(", ") : "All cleaners at the site"}
+                  </span>
                 </div>
               </div>
             )}
@@ -295,6 +359,7 @@ export function AdminComplaintDetailModal({
                     <span className="font-medium">{t.taskName}</span>
                     {t.floor && <span className="text-grey-500"> · {t.floor}</span>}
                     {t.area && <span className="text-grey-500"> · {t.area}</span>}
+                    {t.date && <span className="text-grey-500"> · {formatDate(t.date)}</span>}
                   </li>
                 ))}
               </ul>

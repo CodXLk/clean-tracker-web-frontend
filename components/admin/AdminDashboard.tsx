@@ -802,11 +802,11 @@ export function AdminDashboard() {
     }
     return c;
   }, [complaints]);
-  // The table lists only complaints still needing action (open / in progress), newest first.
+  // The table lists complaints still needing action (open, in progress, or completed and awaiting review), newest first.
   const complaintRows = useMemo(
     () =>
       complaints
-        .filter((c) => c.status !== "resolved" && c.status !== "closed")
+        .filter((c) => c.status !== "resolved")
         .sort((a, b) => b.reportedAt.localeCompare(a.reportedAt)),
     [complaints],
   );

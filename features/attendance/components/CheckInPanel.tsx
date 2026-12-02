@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin, MapPinOff, Nfc, Check, AlertTriangle, LocateFixed, X, Clock, Info } from "lucide-react";
 import { SlideButton } from "@/components/shared/SlideButton";
@@ -185,6 +185,19 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCleaner, siteTouched, geoResolved, checkedInSiteId, visibleSites.length]);
+
+  // Supervisors, and cleaners about to check out, get a location fix warmed up while the panel is open
+  // (the nearest-site lookup above does it for cleaners checking in), so sliding reuses it instead of
+  // waiting for a new GPS fix.
+  const geoWarmedRef = useRef(false);
+  useEffect(() => {
+    if (geoWarmedRef.current || !myRole || (isCleaner && !checkedInSiteId)) return;
+    if (!visibleSites.some((s) => s.hasCoordinates)) return;
+    geoWarmedRef.current = true;
+    getCurrentPosition().catch(() => {
+      // Location unavailable — the slide will ask again.
+    });
+  }, [myRole, isCleaner, checkedInSiteId, visibleSites]);
 
   function bumpReset(key: string) {
     setResetKeys((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));

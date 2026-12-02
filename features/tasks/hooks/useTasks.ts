@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clientApi } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/api/endpoints";
+import { complaintKeys } from "@/features/complaints/hooks/complaintKeys";
 import {
   TaskCompletionSchema,
   TaskHistorySchema,
@@ -210,5 +211,49 @@ export function useSubmitInspection() {
       await clientApi.post(ENDPOINTS.tasks.inspect, input);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+  });
+}
+
+/** Most photos a supervisor can attach to one inspection or complaint (mirrors the API). */
+export const MAX_INSPECTION_PHOTOS = 5;
+
+export interface InspectionOutcomeInput {
+  occurrences: { taskId: string; date: string }[];
+  /** "complete" closes the inspection (rating optional); "complaint" raises one (note required, no rating). */
+  outcome: "complete" | "complaint";
+  rating?: number;
+  note?: string;
+  photos?: File[];
+}
+
+/**
+ * Supervisor: complete the inspection of the selected occurrences (optional rating, note and up to
+ * 5 photos), or raise a complaint with the note and photos and close the inspection against it —
+ * one request, so the complaint and the inspection always succeed or fail together.
+ */
+export function useInspectionOutcome() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: InspectionOutcomeInput): Promise<{ complaintId: string | null }> => {
+      const complaint = input.outcome === "complaint";
+      const payload = {
+        occurrences: input.occurrences,
+        rating: complaint ? undefined : input.rating,
+        note: input.note?.trim() ? input.note.trim() : undefined,
+        raiseComplaint: complaint,
+      };
+      const formData = new FormData();
+      formData.append("data", new Blob([JSON.stringify(payload)], { type: "application/json" }));
+      for (const photo of input.photos ?? []) formData.append("photos", photo);
+      const { data } = await clientApi.post(ENDPOINTS.tasks.inspectOutcome, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return { complaintId: (data as { complaintId?: string | null } | null)?.complaintId ?? null };
+    },
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: taskKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      if (result.complaintId) queryClient.invalidateQueries({ queryKey: complaintKeys.all });
+    },
   });
 }
