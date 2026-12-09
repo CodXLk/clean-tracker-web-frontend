@@ -5,6 +5,9 @@ import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { loadGoogleMaps } from "@/features/user-management/lib/googleMaps";
 import { useSites } from "@/features/user-management/hooks/useSites";
+import { isWorkOrderOnlySite, type Site } from "@/features/user-management/schemas/site.schema";
+import { useWorkOrders } from "@/features/work-orders/hooks/useWorkOrders";
+import type { WorkOrderStatus } from "@/features/work-orders/schemas/workOrder.schema";
 import { useAttendanceLogs } from "@/features/attendance/hooks/useAttendance";
 import type { AttendanceLog } from "@/features/attendance/schemas/attendance.schema";
 import { todayISODate } from "@/lib/utils/format";
@@ -32,6 +35,9 @@ const SITE_COLORS = [
 /** "on shift" = currently checked in (or paused), i.e. their shift has started. */
 const ON_SHIFT = new Set(["CHECKED_IN", "PAUSED"]);
 
+/** Work order sites appear on the live map only while one of their work orders is in progress. */
+const LIVE_WORK_ORDER_STATUSES: ReadonlySet<WorkOrderStatus> = new Set(["APPROVED", "ONGOING"]);
+
 function actorCoords(log: AttendanceLog): { lat: number; lng: number } | null {
   if (log.lastPingLatitude != null && log.lastPingLongitude != null) {
     return { lat: log.lastPingLatitude, lng: log.lastPingLongitude };
@@ -55,11 +61,26 @@ export function LiveLocationMap({ audience }: LiveLocationMapProps) {
   const [error, setError] = useState<string | null>(null);
 
   const sitesQuery = useSites();
+  const workOrdersQuery = useWorkOrders();
   const logsQuery = useAttendanceLogs({ from: today, to: today });
 
   const role = audience === "cleaners" ? "CLEANER" : "SUPERVISOR";
 
-  const sites = useMemo(() => sitesQuery.data ?? [], [sitesQuery.data]);
+  // General sites always show; work order sites only while they have an Approved/Ongoing work order.
+  const { sites, hiddenSiteIds } = useMemo(() => {
+    const liveWorkOrderSiteIds = new Set(
+      (workOrdersQuery.data ?? [])
+        .filter((w) => w.active && w.siteId && LIVE_WORK_ORDER_STATUSES.has(w.status))
+        .map((w) => w.siteId!),
+    );
+    const visible: Site[] = [];
+    const hidden = new Set<string>();
+    for (const s of sitesQuery.data ?? []) {
+      if (!isWorkOrderOnlySite(s) || liveWorkOrderSiteIds.has(s.id)) visible.push(s);
+      else hidden.add(s.id);
+    }
+    return { sites: visible, hiddenSiteIds: hidden };
+  }, [sitesQuery.data, workOrdersQuery.data]);
   const colorBySite = useMemo(() => {
     const map = new Map<string, string>();
     sites.forEach((s, i) => map.set(s.id, SITE_COLORS[i % SITE_COLORS.length]!));
@@ -70,13 +91,13 @@ export function LiveLocationMap({ audience }: LiveLocationMapProps) {
   const actors = useMemo(
     () =>
       (logsQuery.data ?? [])
-        .filter((l) => l.actorRole === role && ON_SHIFT.has(l.status))
+        .filter((l) => l.actorRole === role && ON_SHIFT.has(l.status) && !hiddenSiteIds.has(l.siteId))
         .map((l) => ({ log: l, coords: actorCoords(l), paused: l.status === "PAUSED" }))
         .filter(
           (a): a is { log: AttendanceLog; coords: { lat: number; lng: number }; paused: boolean } =>
             a.coords !== null,
         ),
-    [logsQuery.data, role],
+    [logsQuery.data, role, hiddenSiteIds],
   );
 
   // Per-site on-shift counts for the legend.
@@ -94,11 +115,14 @@ export function LiveLocationMap({ audience }: LiveLocationMapProps) {
   }, [actors]);
   const pausedTotal = useMemo(() => actors.filter((a) => a.paused).length, [actors]);
   const forcedCheckoutCount = useMemo(
-    () => (logsQuery.data ?? []).filter((l) => l.actorRole === role && l.status === "FORCED_CHECKOUT").length,
-    [logsQuery.data, role],
+    () =>
+      (logsQuery.data ?? []).filter(
+        (l) => l.actorRole === role && l.status === "FORCED_CHECKOUT" && !hiddenSiteIds.has(l.siteId),
+      ).length,
+    [logsQuery.data, role, hiddenSiteIds],
   );
 
-  const dataLoading = sitesQuery.isLoading || logsQuery.isLoading;
+  const dataLoading = sitesQuery.isLoading || workOrdersQuery.isLoading || logsQuery.isLoading;
 
   useEffect(() => {
     if (dataLoading) return;
