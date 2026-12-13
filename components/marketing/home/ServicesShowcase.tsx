@@ -1,12 +1,21 @@
-import Image from "next/image";
-import Link from "next/link";
+import { readdir } from "node:fs/promises";
+import path from "node:path";
 import { Settings2 } from "lucide-react";
 import { SectionTag } from "../SectionTag";
 import { QuoteButton } from "../QuoteButton";
-import { SERVICES } from "@/lib/constants/marketing-services";
+import { SERVICES, type ServiceDefinition } from "@/lib/constants/marketing-services";
+import { ShowcaseSlider, type ShowcaseCard } from "./ShowcaseSlider";
 
-/** Matches the Figma showcase order (left-to-right, top-to-bottom), not the canonical SERVICES order used elsewhere. */
-const SHOWCASE_ORDER = [
+/**
+ * Drop photos into /public/images/marketing/home/slideshow — they play in file-name order
+ * (prefix 01-, 02-… to control it) and the card title comes from the file name. A name that
+ * starts with a service slug (e.g. "03-deep-cleaning-office.jpg") links to that service page.
+ */
+const SLIDESHOW_DIR = "images/marketing/home/slideshow";
+const IMAGE_FILE = /\.(jpe?g|png|webp|avif)$/i;
+
+/** Shown until real photos are added to the folder. */
+const FALLBACK_ORDER = [
     "deep-cleaning",
     "regular-commercial-cleaning",
     "floor-scrubbing-strip-and-seal",
@@ -16,51 +25,92 @@ const SHOWCASE_ORDER = [
     "carpet-steam-cleaning",
 ] as const;
 
-/** Home-only photo-card treatment for the 7 services Figma shows with imagery; the 8th (no photo) still gets a page via /services. */
-export function ServicesShowcase() {
-    const featured = SHOWCASE_ORDER.map((slug) => SERVICES.find((s) => s.slug === slug)!);
+/** "Floor Scrubbing, Strip & Seal" → "floor-scrubbing-strip-and-seal" (matches the service slugs, which spell out "and"). */
+function slugify(value: string): string {
+    return value
+        .toLowerCase()
+        .replace(/&/g, " and ")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+}
+
+/**
+ * A file named after a service's slug or its display name (optionally followed by extra words) belongs to that
+ * service. Exact matches win; otherwise the longest matching prefix, so "deep-cleaning" never shadows a longer key.
+ */
+function matchService(slug: string): { service: ServiceDefinition; exact: boolean } | undefined {
+    const keys = SERVICES.flatMap((service) => [service.slug, slugify(service.name)].map((key) => ({ service, key })));
+    const exact = keys.find(({ key }) => slug === key);
+    if (exact) return { service: exact.service, exact: true };
+    const prefix = keys.sort((a, b) => b.key.length - a.key.length).find(({ key }) => slug.startsWith(`${key}-`));
+    return prefix && { service: prefix.service, exact: false };
+}
+
+function cardFromFile(file: string): ShowcaseCard {
+    const base = file.replace(/\.[^.]+$/, "").replace(/^\d+[\s._-]*/, "");
+    const match = matchService(slugify(base));
+    const words = base.replace(/[_-]+/g, " ").trim();
+    const caption = words ? words.charAt(0).toUpperCase() + words.slice(1) : "Our cleaning work";
+
+    return {
+        src: `/${SLIDESHOW_DIR}/${encodeURIComponent(file)}`,
+        title: match?.exact ? match.service.name : caption,
+        description: match?.service.shortDescription,
+        href: match ? `/services/${match.service.slug}` : "/services",
+    };
+}
+
+async function getShowcaseCards(): Promise<ShowcaseCard[]> {
+    try {
+        const files = await readdir(path.join(process.cwd(), "public", SLIDESHOW_DIR));
+        const cards = files
+            .filter((file) => IMAGE_FILE.test(file))
+            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
+            .map(cardFromFile);
+        if (cards.length > 0) return cards;
+    } catch {
+        // Folder missing — fall through to the service photos.
+    }
+
+    return FALLBACK_ORDER.map((slug) => SERVICES.find((s) => s.slug === slug)!)
+        .filter((service) => service.photo)
+        .map((service) => ({
+            src: service.photo!,
+            title: service.name,
+            description: service.shortDescription,
+            href: `/services/${service.slug}`,
+        }));
+}
+
+export async function ServicesShowcase() {
+    const cards = await getShowcaseCards();
 
     return (
-        <section aria-labelledby="services-showcase-heading" className="border-y border-line bg-white">
-            <div className="mx-auto max-w-[1368px] px-5 py-20 sm:px-8">
-                {/* A 3x3 grid: heading fills the first cell, the 7 photo cards fill the middle cells, the CTA fills the last — matching the Figma layout. */}
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <li className="flex flex-col justify-start gap-4">
+        <section aria-labelledby="services-showcase-heading" className="relative overflow-hidden bg-white py-20 lg:py-28">
+            <div aria-hidden="true" className="absolute -top-40 -right-40 size-[520px] rounded-full bg-brand-2/10 blur-[140px]" />
+
+            <div className="relative mx-auto max-w-[1368px] px-5 sm:px-8">
+                <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-end">
+                    <div className="flex max-w-2xl flex-col gap-4" data-reveal>
                         <SectionTag>Our Specialised Services</SectionTag>
-                        <h2 id="services-showcase-heading" className="text-3xl font-medium tracking-tight text-ink sm:text-4xl">
-                            Commercial Cleaning &amp; Property Maintenance Solutions
+                        <h2 id="services-showcase-heading" className="text-3xl font-semibold tracking-tight text-ink sm:text-5xl">
+                            Commercial Cleaning &amp; Property <span className="text-brand-2">Maintenance</span> Solutions
                         </h2>
-                    </li>
-
-                    {featured.map((service) => (
-                        <li key={service.slug}>
-                            <Link
-                                href={`/services/${service.slug}`}
-                                className="group flex h-full flex-col overflow-hidden rounded-xl border border-line-2 p-3 transition-colors hover:border-brand-2"
-                            >
-                                <div className="relative aspect-[430/273] overflow-hidden rounded-lg">
-                                    <Image
-                                        src={service.photo!}
-                                        alt={`${service.name} — Primeway Property Services`}
-                                        fill
-                                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                                        className="object-cover transition-transform duration-300 group-hover:scale-105"
-                                    />
-                                </div>
-                                <div className="flex flex-1 flex-col gap-2 px-1 pt-4 pb-2">
-                                    <h3 className="text-xl font-medium text-ink">{service.name}</h3>
-                                    <p className="text-sm text-body-2">{service.shortDescription}</p>
-                                </div>
-                            </Link>
-                        </li>
-                    ))}
-
-                    <li className="flex items-end justify-center sm:justify-end">
+                        <p className="text-body-2">
+                            Scheduled and specialist cleaning programs for offices, healthcare, education, retail and
+                            industrial facilities — scoped to your site, your hours and your compliance needs.
+                        </p>
+                    </div>
+                    <div data-reveal>
                         <QuoteButton href="/contact" icon={Settings2}>
                             Request a Free Quote
                         </QuoteButton>
-                    </li>
-                </ul>
+                    </div>
+                </div>
+
+                <div className="mt-12" data-reveal>
+                    <ShowcaseSlider cards={cards} />
+                </div>
             </div>
         </section>
     );

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { SlideButton } from "@/components/shared/SlideButton";
-import { useCheckIn } from "@/features/attendance/hooks/useAttendance";
+import { useCheckIn, isGeofenceTracked } from "@/features/attendance/hooks/useAttendance";
 import { acquireCheckInPayload } from "@/features/attendance/lib/acquireCheckInPayload";
+import { MoveTrackingConfirm } from "@/features/attendance/components/MoveTrackingConfirm";
 import type { CleanerSite } from "@/features/attendance/schemas/attendance.schema";
 
 function messageFrom(error: unknown, fallback: string): string {
@@ -24,6 +25,18 @@ export function PausedResumeBanner({ site }: { site: CleanerSite }) {
   const checkIn = useCheckIn();
   const [error, setError] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
+  // Phone-tracked session: resuming here moves tracking to this browser — confirm first.
+  const phoneTracked = isGeofenceTracked(site.trackingMode);
+  const [confirmMove, setConfirmMove] = useState(false);
+
+  function onSlide() {
+    if (phoneTracked) {
+      setConfirmMove(true);
+      setResetKey((k) => k + 1);
+      return;
+    }
+    void resume();
+  }
 
   async function resume() {
     setError(null);
@@ -52,7 +65,9 @@ export function PausedResumeBanner({ site }: { site: CleanerSite }) {
                           minute: "2-digit",
                           ...(site.timezone ? { timeZone: site.timezone } : {}),
                         })} ? if you're back on site, your shift restarts by itself. `
-                      : ""}
+                      : phoneTracked
+                        ? "Your shift restarts automatically when you're back on site (with your phone). "
+                        : ""}
           Your tasks are view-only — slide to start to resume and complete them.
         </p>
       </div>
@@ -61,8 +76,17 @@ export function PausedResumeBanner({ site }: { site: CleanerSite }) {
         label="Slide to start to resume"
         variant="teal"
         completedLabel="Resuming…"
-        onComplete={resume}
+        onComplete={onSlide}
       />
+      {confirmMove && (
+        <MoveTrackingConfirm
+          onCancel={() => setConfirmMove(false)}
+          onContinue={() => {
+            setConfirmMove(false);
+            void resume();
+          }}
+        />
+      )}
       {error && (
         <p className="flex items-start gap-1.5 rounded-lg bg-error/10 px-3 py-2 text-xs font-medium text-error">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />

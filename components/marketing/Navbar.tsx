@@ -14,7 +14,7 @@ const NAV_LINKS = [
   { label: "Our services", href: "/services" },
   { label: "Industries", href: "/industries" },
   { label: "Compliance", href: "/compliance" },
-  { label: "Reviews", href: "/reviews" },
+  { label: "Blog", href: "/blog" },
   { label: "About us", href: "/about" },
   { label: "Contact", href: "/contact" },
 ] as const;
@@ -34,10 +34,10 @@ export function Navbar() {
       <div className="mx-auto flex h-14 max-w-[1368px] items-center justify-between gap-4 rounded-full bg-white/95 pr-2 pl-5 shadow-lg backdrop-blur">
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-2"
+          className="flex min-w-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-2"
         >
-          <Image src="/images/marketing/brand/logomark.png" alt="" aria-hidden="true" width={28} height={28} className="size-7" />
-          <span className="font-medium text-ink">{BUSINESS.name}</span>
+          <Image src="/images/marketing/brand/logomark.png" alt="" aria-hidden="true" width={28} height={28} className="size-7 shrink-0" />
+          <span className="truncate font-medium text-ink">{BUSINESS.name}</span>
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-6 lg:flex">

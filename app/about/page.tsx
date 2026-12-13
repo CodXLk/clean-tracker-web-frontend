@@ -7,7 +7,6 @@ import { Footer } from "@/components/marketing/Footer";
 import { SectionTag } from "@/components/marketing/SectionTag";
 import { QuoteButton } from "@/components/marketing/QuoteButton";
 import { ProcessSteps } from "@/components/marketing/home/ProcessSteps";
-import { Testimonials } from "@/components/marketing/home/Testimonials";
 import { ComplianceCta } from "@/components/marketing/home/ComplianceCta";
 import { BUSINESS } from "@/lib/constants/business";
 import { PROJECTS } from "@/lib/constants/projects";
@@ -253,7 +252,6 @@ export default function AboutPage() {
                 </section>
 
                 <ProcessSteps />
-                <Testimonials />
                 <ComplianceCta />
             </main>
             <Footer />

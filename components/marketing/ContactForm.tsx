@@ -31,6 +31,11 @@ export function ContactForm() {
 
     return (
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
+            {/* Honeypot: hidden from people and assistive tech; bots that fill it are silently dropped server-side. */}
+            <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+                <label htmlFor="website">Website</label>
+                <input id="website" type="text" tabIndex={-1} autoComplete="off" {...register("website")} />
+            </div>
             <div className="grid gap-5 sm:grid-cols-2">
                 <div>
                     <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-ink">

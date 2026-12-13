@@ -68,6 +68,10 @@ function applySessionToMySites(queryClient: QueryClient, log: AttendanceLog) {
             pauseRecheckAt: null,
             closeReason: log.closeReason ?? null,
             checkedOutBy: log.checkedOutBy ?? null,
+            attendanceId: log.id,
+            trackingMode: log.trackingMode ?? null,
+            trackingDeviceId: log.trackingDeviceId ?? null,
+            monitorRadiusMeters: log.monitorRadiusMeters ?? null,
           },
     ),
   );
@@ -117,22 +121,34 @@ export function useHeartbeat() {
 
 const HEARTBEAT_INTERVAL_MS = 15 * 60 * 1000;
 
+/** True when the session is a phone-tracked (OS geofence) one — the web must not send it heartbeats/pauses. */
+export function isGeofenceTracked(trackingMode: string | null | undefined): boolean {
+  return trackingMode === "GEOFENCE";
+}
+
+/** Web/legacy sessions (missing mode = HEARTBEAT) are the only ones the browser tracks. */
+function isWebTracked(site: CleanerSite): boolean {
+  return (site.trackingMode ?? "HEARTBEAT") === "HEARTBEAT";
+}
+
 /**
  * While the cleaner is checked in at a geolocated site, sends a location heartbeat every
  * 15 minutes. If a ping lands outside the geofence — or the location can't be obtained — the
  * server pauses the shift. Also pauses (best-effort) when the app/tab is closed or backgrounded,
- * so reopening shows the shift as paused. Only runs while the app is open.
+ * so reopening shows the shift as paused. Only runs while the app is open, and only for
+ * web-tracked (HEARTBEAT) sessions — phone-tracked (GEOFENCE) sessions are left to the phone.
  */
 export function useAttendanceHeartbeat(sites: CleanerSite[]) {
   const heartbeat = useHeartbeat();
+  const webSites = sites.filter(isWebTracked);
   const activeSiteId =
-    sites.find((s) => s.status === "CHECKED_IN" && s.hasCoordinates)?.siteId ?? null;
+    webSites.find((s) => s.status === "CHECKED_IN" && s.hasCoordinates)?.siteId ?? null;
   // Any actively checked-in site (even without coordinates) — used for the close/pause beacon.
-  const checkedInSiteId = sites.find((s) => s.status === "CHECKED_IN")?.siteId ?? null;
+  const checkedInSiteId = webSites.find((s) => s.status === "CHECKED_IN")?.siteId ?? null;
   // Paused: no regular pings, just the one follow-up check when it's due (back on site restarts the shift).
   const recheckSite = activeSiteId
     ? null
-    : (sites.find((s) => s.status === "PAUSED" && s.hasCoordinates && s.pauseRecheckAt) ?? null);
+    : (webSites.find((s) => s.status === "PAUSED" && s.hasCoordinates && s.pauseRecheckAt) ?? null);
   const recheckSiteId = recheckSite?.siteId ?? null;
   const recheckAt = recheckSite?.pauseRecheckAt ?? null;
 

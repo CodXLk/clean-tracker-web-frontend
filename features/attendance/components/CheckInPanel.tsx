@@ -12,11 +12,12 @@ import { getCurrentPosition, distanceMeters } from "@/lib/geolocation";
 import { cn } from "@/lib/utils/cn";
 import { acquireCheckInPayload as acquirePayload } from "@/features/attendance/lib/acquireCheckInPayload";
 import { forcedCheckoutDetails } from "@/features/attendance/lib/forcedCheckout";
-import { useCheckIn, useCheckOut, useAttendanceHeartbeat } from "@/features/attendance/hooks/useAttendance";
+import { useCheckIn, useCheckOut, useAttendanceHeartbeat, isGeofenceTracked } from "@/features/attendance/hooks/useAttendance";
 import { useMyTasks } from "@/features/tasks/hooks/useTasks";
 import { useComplaints } from "@/features/complaints/hooks/useComplaints";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { CriticalTaskAckModal } from "@/features/attendance/components/CriticalTaskAckModal";
+import { MoveTrackingConfirm } from "@/features/attendance/components/MoveTrackingConfirm";
 import { CriticalComplaintsBanner } from "@/features/complaints/components/CriticalComplaintsBanner";
 import { toLocalDateString } from "@/features/tasks/lib/task-utils";
 import { formatMinutes } from "@/features/attendance/hooks/useTimeSummary";
@@ -106,6 +107,8 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
   const [forceNote, setForceNote] = useState("");
   // Not-mandatory site: leaving before the shift ends is allowed, but the cleaner is told first.
   const [earlyPrompt, setEarlyPrompt] = useState<{ site: CheckInEntry; endsAt: string } | null>(null);
+  // Resuming a phone-tracked (GEOFENCE) session here moves tracking to this browser — confirm first.
+  const [moveTrackingPrompt, setMoveTrackingPrompt] = useState<{ proceed: () => void } | null>(null);
   // NFC support is resolved after mount to avoid an SSR/hydration mismatch.
   const [nfcSupported, setNfcSupported] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -324,7 +327,16 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
 
   // Tap-to-scan NFC and check in automatically to whichever assigned site the tag belongs
   // to (the server validates the tag against each candidate site).
-  async function scanAndCheckIn() {
+  function scanAndCheckIn() {
+    // A scan can resume a paused phone-tracked session, which moves tracking here — confirm first.
+    const resumesPhoneSession = visibleSites.some(
+      (s) => s.nfcRegistered && s.status === "PAUSED" && isGeofenceTracked(s.trackingMode),
+    );
+    if (resumesPhoneSession) setMoveTrackingPrompt({ proceed: () => void scanAndCheckInConfirmed() });
+    else void scanAndCheckInConfirmed();
+  }
+
+  async function scanAndCheckInConfirmed() {
     const current = visibleSites.find((s) => s.entryKey === selectedSiteId) ?? visibleSites[0];
     if (!current) return;
     setScanning(true);
@@ -360,6 +372,15 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
   }
 
   async function run(site: CheckInEntry, mode: "in" | "out") {
+    if (mode === "in" && site.status === "PAUSED" && isGeofenceTracked(site.trackingMode)) {
+      setMoveTrackingPrompt({ proceed: () => void runConfirmed(site, "in") });
+      bumpReset(site.entryKey);
+      return;
+    }
+    await runConfirmed(site, mode);
+  }
+
+  async function runConfirmed(site: CheckInEntry, mode: "in" | "out") {
     setErrors((prev) => ({ ...prev, [site.entryKey]: "" }));
     try {
       if (mode === "in") {
@@ -566,7 +587,9 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
                               minute: "2-digit",
                               ...(site.timezone ? { timeZone: site.timezone } : {}),
                             })} ? if you're back on site, your shift restarts by itself. `
-                          : ""}
+                          : isGeofenceTracked(site.trackingMode)
+                            ? "Your shift restarts automatically when you're back on site (with your phone). "
+                            : ""}
               Slide to start to keep completing tasks — they are view-only until you do.
             </p>
           </div>
@@ -892,6 +915,17 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
           </div>
         </div>
         </ModalPortal>
+      )}
+
+      {moveTrackingPrompt && (
+        <MoveTrackingConfirm
+          onCancel={() => setMoveTrackingPrompt(null)}
+          onContinue={() => {
+            const { proceed } = moveTrackingPrompt;
+            setMoveTrackingPrompt(null);
+            proceed();
+          }}
+        />
       )}
 
       {criticalAck && (
