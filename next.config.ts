@@ -12,6 +12,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
+  async redirects() {
+    // The service was renamed from carpet steam cleaning; keep old links and search results working.
+    return [
+      { source: "/services/carpet-steam-cleaning", destination: "/services/carpet-vacuum-cleaning", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

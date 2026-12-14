@@ -10,7 +10,7 @@ import { BUSINESS } from "@/lib/constants/business";
 export const metadata: Metadata = {
     title: "Our Services",
     description:
-        "Regular, deep, hospital-grade disinfecting, carpet steam and commercial window cleaning across Australia from Primeway Property Services.",
+        "Regular, deep, hospital-grade disinfecting, carpet vacuum and commercial window cleaning across Australia from Primeway Property Services.",
     alternates: { canonical: "/services" },
 };
 

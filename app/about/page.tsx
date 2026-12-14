@@ -28,7 +28,7 @@ const SUPPORT_ITEMS = [
     "Scheduled commercial office and venue cleaning",
     "Hospital-grade disinfecting & infection control",
     "Educational, logistics, and manufacturing facility cleaning",
-    "Carpet steam cleaning, window washing, and strip & seal floor care",
+    "Carpet vacuum cleaning, window washing, and strip & seal floor care",
     "Biodegradable products, hygiene management & consumables supply",
 ] as const;
 

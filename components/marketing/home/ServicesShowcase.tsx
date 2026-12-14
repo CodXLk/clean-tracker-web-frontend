@@ -22,7 +22,7 @@ const FALLBACK_ORDER = [
     "hospital-grade-disinfecting",
     "hygiene-services-and-consumables",
     "commercial-window-cleaning",
-    "carpet-steam-cleaning",
+    "carpet-vacuum-cleaning",
 ] as const;
 
 /** "Floor Scrubbing, Strip & Seal" → "floor-scrubbing-strip-and-seal" (matches the service slugs, which spell out "and"). */
