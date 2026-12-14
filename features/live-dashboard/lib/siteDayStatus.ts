@@ -186,6 +186,7 @@ export const PAUSE_REASON_LABEL: Record<string, string> = {
   STALE_HEARTBEAT: "Lost contact",
   LOCATION_UNAVAILABLE: "Location unavailable",
   APP_CLOSED: "App closed",
+  NO_SIGNAL: "No reply from phone",
 };
 
 // ── Time formatting ────────────────────────────────────────────────────────────

@@ -133,6 +133,125 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Safety net against sideways "swipe into white space" on phones: any element that
+   pokes past the viewport is clipped instead of widening the page. `clip` (unlike
+   `hidden`) doesn't create a scroll container, so the sticky navbar keeps working. */
+html,
+body {
+  overflow-x: clip;
+}
+/* Older Safari (< 16) ignores `clip`; `hidden` on the root propagates to the viewport, which is safe for sticky. */
+@supports not (overflow-x: clip) {
+  html {
+    overflow-x: hidden;
+  }
+}
+
+/* ── Marketing motion ──────────────────────────────────────────────────────
+   Scroll reveals: server components tag elements with `data-reveal` (optionally
+   ="left" | "right" | "zoom") and `--reveal-delay`; <ScrollReveal /> flips
+   `data-revealed` as they enter the viewport. Content is only hidden when the
+   visitor accepts motion, and the <noscript> rule in app/page.tsx un-hides it
+   when JavaScript is unavailable. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0);
+    transition:
+      opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+      transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+    will-change: opacity, transform;
+  }
+  /* Sideways entrances only where there's room; on phones they fall back to rising up,
+     so nothing ever starts outside the viewport. */
+  @media (min-width: 64rem) {
+    [data-reveal="left"] {
+      transform: translate3d(-40px, 0, 0);
+    }
+    [data-reveal="right"] {
+      transform: translate3d(40px, 0, 0);
+    }
+  }
+  [data-reveal="zoom"] {
+    transform: scale(0.94);
+  }
+  [data-reveal="line"] {
+    opacity: 1;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition-duration: 1.6s;
+  }
+  [data-reveal][data-revealed] {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Hero entrance (first load, no JS needed). Headline words rise out of a mask. */
+  .hero-word {
+    display: inline-block;
+    transform: translate3d(0, 110%, 0);
+    animation: hero-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(120ms + var(--i, 0) * 70ms);
+  }
+  .hero-fade {
+    animation: hero-fade-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+  .hero-zoom {
+    animation: hero-zoom 14s ease-out both;
+  }
+  .marquee-track {
+    animation: marquee 40s linear infinite;
+  }
+  .marquee:hover .marquee-track {
+    animation-play-state: paused;
+  }
+}
+
+.hero-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.08em;
+}
+
+@keyframes hero-rise {
+  to {
+    transform: none;
+  }
+}
+@keyframes hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes hero-zoom {
+  from {
+    transform: scale(1.12);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes marquee {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+@keyframes slide-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 /* The "Who We Are" card is a rounded rectangle with a notch cut out of its top
    edge for the section title. The notch only exists at the desktop framing —
    below that the card is a plain rounded rectangle with the title stacked above

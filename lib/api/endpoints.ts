@@ -368,6 +368,9 @@ export const ENDPOINTS = {
 
 // Spring Boot backend paths (called server-side from Route Handlers)
 export const BACKEND = {
+  publicSite: {
+    quoteRequests: "/api/v1/public/quote-requests",
+  },
   auth: {
     login:          "/api/v1/auth/login",
     selectRole:     "/api/v1/auth/select-role",

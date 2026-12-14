@@ -93,7 +93,10 @@ export function useCompleteTasks() {
       });
       return TaskCompletionSchema.parse(data);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+    onSuccess: () => {
+      // Background refresh: returning it would keep the action spinning until every task list reloaded.
+      void queryClient.invalidateQueries({ queryKey: taskKeys.all });
+    },
   });
 }
 
@@ -135,7 +138,9 @@ export function useSaveDraftPhotos() {
       });
       return DraftPhotoListSchema.parse(data);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...taskKeys.all, "draft-photos"] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: [...taskKeys.all, "draft-photos"] });
+    },
   });
 }
 
@@ -146,7 +151,9 @@ export function useDeleteDraftPhoto() {
     mutationFn: async (id: string) => {
       await clientApi.delete(ENDPOINTS.tasks.draftPhoto(id));
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [...taskKeys.all, "draft-photos"] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: [...taskKeys.all, "draft-photos"] });
+    },
   });
 }
 
@@ -157,7 +164,10 @@ export function useReviewComplete() {
     mutationFn: async (occurrences: { taskId: string; date: string }[]) => {
       await clientApi.post(ENDPOINTS.tasks.reviewComplete, { occurrences });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+    onSuccess: () => {
+      // Background refresh: returning it would keep the action spinning until every task list reloaded.
+      void queryClient.invalidateQueries({ queryKey: taskKeys.all });
+    },
   });
 }
 
@@ -192,7 +202,10 @@ export function useCompleteForInspection() {
         headers: { "Content-Type": "multipart/form-data" },
       });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+    onSuccess: () => {
+      // Background refresh: returning it would keep the action spinning until every task list reloaded.
+      void queryClient.invalidateQueries({ queryKey: taskKeys.all });
+    },
   });
 }
 
@@ -210,7 +223,10 @@ export function useSubmitInspection() {
     mutationFn: async (input: SubmitInspectionInput) => {
       await clientApi.post(ENDPOINTS.tasks.inspect, input);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+    onSuccess: () => {
+      // Background refresh: returning it would keep the action spinning until every task list reloaded.
+      void queryClient.invalidateQueries({ queryKey: taskKeys.all });
+    },
   });
 }
 

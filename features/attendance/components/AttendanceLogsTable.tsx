@@ -34,6 +34,12 @@ const RESUMED_BY_LABELS: Record<string, string> = {
   SESSION_END: "not restarted — session ended",
 };
 
+// HEARTBEAT also covers sessions from older app versions, not only the web.
+const TRACKING_MODE_LABELS: Record<string, string> = {
+  GEOFENCE: "phone geofence",
+  HEARTBEAT: "web / heartbeat",
+};
+
 /** Every pause in the session: when and why it paused, and when and how it started again. */
 function PauseList({ log }: { log: AttendanceLog }) {
   if (log.pauses.length === 0 && !log.pauseRecheckAt) return null;
@@ -58,7 +64,9 @@ function PauseList({ log }: { log: AttendanceLog }) {
               Still paused
               {log.pauseRecheckAt && i === log.pauses.length - 1
                 ? ` · location check at ${fmtTime(log.pauseRecheckAt, log.timezone)}`
-                : " · no more location checks"}
+                : log.trackingMode === "GEOFENCE"
+                  ? " · restarts automatically when back on site"
+                  : " · no more location checks"}
             </span>
           )}
         </li>
@@ -278,6 +286,11 @@ export function AttendanceLogsTable() {
                       </td>
                       <td className="px-4 py-3">
                         <MethodBadge method={log.checkInMethod} />
+                        {log.trackingMode && TRACKING_MODE_LABELS[log.trackingMode] && (
+                          <span className="mt-1 block whitespace-nowrap text-[11px] text-grey-500">
+                            Tracking: {TRACKING_MODE_LABELS[log.trackingMode]}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-grey-700">{fmtDistance(log.checkInDistanceMeters)}</td>
                       <td className="px-4 py-3">

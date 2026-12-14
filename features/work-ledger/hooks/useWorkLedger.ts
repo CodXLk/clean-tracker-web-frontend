@@ -162,4 +162,5 @@ export const PAUSE_REASON_LABELS: Record<string, string> = {
   STALE_HEARTBEAT: "No signal / app closed",
   LOCATION_UNAVAILABLE: "Location unavailable",
   APP_CLOSED: "App closed",
+  NO_SIGNAL: "No reply from phone",
 };

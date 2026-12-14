@@ -1,10 +1,10 @@
 import Link from "next/link";
-import Image from "next/image";
 import { ChevronRight, Mail, MapPin, Phone } from "lucide-react";
 import { BUSINESS } from "@/lib/constants/business";
 import { SERVICES } from "@/lib/constants/marketing-services";
 import { BackToTop } from "./BackToTop";
 import { QuoteButton } from "./QuoteButton";
+import { ScrollReveal } from "./ScrollReveal";
 
 const QUICK_LINKS = [
     { label: "Home", href: "/" },
@@ -23,14 +23,6 @@ const LEGAL_LINKS = [
     { label: "Cookies policy", href: "/cookies" },
 ] as const;
 
-/** Real Figma-exported brand marks (lucide-react ships no social icons). No real profiles have been supplied, so these are decorative, not linked. */
-const SOCIAL_ICONS = [
-    { name: "Instagram", src: "/images/marketing/social/instagram.svg", width: 13, height: 13, chip: true },
-    { name: "Facebook", src: "/images/marketing/social/facebook.svg", width: 13, height: 13, chip: false },
-    { name: "YouTube", src: "/images/marketing/social/youtube.svg", width: 15, height: 13, chip: false },
-    { name: "LinkedIn", src: "/images/marketing/social/linkedin.svg", width: 13, height: 13, chip: false },
-] as const;
-
 export function Footer() {
     return (
         <footer className="bg-ink text-white">
@@ -44,22 +36,9 @@ export function Footer() {
                             cleaning across Australia.
                         </p>
                     </div>
-                    <div className="flex flex-col gap-5">
-                        <QuoteButton href="/contact" icon={ChevronRight} className="w-fit">
-                            Request a Free Quote
-                        </QuoteButton>
-                        <ul className="flex items-center gap-3">
-                            {SOCIAL_ICONS.map((icon) => (
-                                <li
-                                    key={icon.name}
-                                    aria-label={icon.name}
-                                    className={icon.chip ? "flex size-[18px] items-center justify-center rounded-[4px] bg-brand-2" : "flex size-[18px] items-center justify-center"}
-                                >
-                                    <Image src={icon.src} alt="" aria-hidden="true" width={icon.width} height={icon.height} />
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
+                    <QuoteButton href="/contact" icon={ChevronRight} className="w-fit">
+                        Request a Free Quote
+                    </QuoteButton>
                 </div>
 
                 <div className="grid gap-10 sm:grid-cols-2 lg:flex lg:gap-16">
@@ -130,12 +109,18 @@ export function Footer() {
 
             <div className="border-t border-white/10">
                 <div className="mx-auto flex w-full max-w-[1368px] flex-col items-start gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-                    <p className="text-sm text-white/60">
-                        © {new Date().getFullYear()} {BUSINESS.legalName} (T/A {BUSINESS.tradingAs}). All rights reserved.
-                    </p>
+                    <div className="flex flex-col gap-1.5">
+                        <p className="text-sm text-white/60">
+                            © {new Date().getFullYear()} {BUSINESS.legalName} (T/A {BUSINESS.tradingAs}). All rights reserved.
+                        </p>
+                        <p className="text-xs text-white/45">
+                            Designed &amp; developed by <span className="font-medium text-white/75">Aurionx (Pvt) Ltd</span>
+                        </p>
+                    </div>
                     <BackToTop />
                 </div>
             </div>
+            <ScrollReveal />
         </footer>
     );
 }

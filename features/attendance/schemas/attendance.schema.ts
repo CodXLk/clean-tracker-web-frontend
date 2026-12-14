@@ -84,6 +84,12 @@ export const CleanerSiteSchema = z.object({
   checkInNotice: z.string().nullable().optional(),
   closeReason: z.string().nullable().optional(),
   checkedOutBy: z.string().nullable().optional(),
+  /** Id of the session shown in `status`. */
+  attendanceId: z.string().uuid().nullable().optional(),
+  /** GEOFENCE (phone-tracked) / HEARTBEAT (web or legacy app) / NONE; null = HEARTBEAT. */
+  trackingMode: z.string().nullable().optional(),
+  trackingDeviceId: z.string().nullable().optional(),
+  monitorRadiusMeters: z.number().nullable().optional(),
 });
 export const CleanerSiteListSchema = z.array(CleanerSiteSchema);
 export type CleanerSite = z.infer<typeof CleanerSiteSchema>;
@@ -147,12 +153,16 @@ export const AttendanceLogSchema = z.object({
   /** General time left at check-in, set only when it was less than the minimum. */
   windowLeftMinutes: z.number().nullable().optional(),
   pauseRecheckAt: z.string().nullable().optional(),
+  /** GEOFENCE (phone-tracked) / HEARTBEAT (web or legacy app) / NONE; null = HEARTBEAT. */
+  trackingMode: z.string().nullable().optional(),
+  trackingDeviceId: z.string().nullable().optional(),
+  monitorRadiusMeters: z.number().nullable().optional(),
   /** Every pause in the session, oldest first. */
   pauses: z
     .array(
       z.object({
         pausedAt: z.string(),
-        /** GEOFENCE / STALE_HEARTBEAT / LOCATION_UNAVAILABLE / APP_CLOSED */
+        /** GEOFENCE / STALE_HEARTBEAT / LOCATION_UNAVAILABLE / APP_CLOSED / NO_SIGNAL */
         reason: z.string().nullable().optional(),
         distanceMeters: z.number().nullable().optional(),
         resumedAt: z.string().nullable().optional(),

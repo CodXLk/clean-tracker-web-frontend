@@ -7,7 +7,6 @@ import { Footer } from "@/components/marketing/Footer";
 import { SectionTag } from "@/components/marketing/SectionTag";
 import { QuoteButton } from "@/components/marketing/QuoteButton";
 import { ProcessSteps } from "@/components/marketing/home/ProcessSteps";
-import { Testimonials } from "@/components/marketing/home/Testimonials";
 import { ComplianceCta } from "@/components/marketing/home/ComplianceCta";
 import { BUSINESS } from "@/lib/constants/business";
 import { PROJECTS } from "@/lib/constants/projects";
@@ -15,7 +14,7 @@ import { PROJECTS } from "@/lib/constants/projects";
 export const metadata: Metadata = {
     title: "About Us",
     description:
-        "Primeway Property Services is a commercial cleaning company servicing businesses across Australia, established 2021. Learn about our team and approach.",
+        "Primeway Property Services is a commercial cleaning company servicing businesses across Australia, established 2015. Learn about our team and approach.",
     alternates: { canonical: "/about" },
 };
 
@@ -253,7 +252,6 @@ export default function AboutPage() {
                 </section>
 
                 <ProcessSteps />
-                <Testimonials />
                 <ComplianceCta />
             </main>
             <Footer />

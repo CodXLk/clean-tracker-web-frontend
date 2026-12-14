@@ -1188,26 +1188,28 @@ reference only until nothing depends on them.
 
 | Component | File | Props | Use for |
 |---|---|---|---|
-| `Navbar` | `Navbar.tsx` | none — reads route from `usePathname` | Sticky header, real routes (not anchor scroll except `Compliance`/`Reviews`, which are Home-only sections) |
-| `Footer` | `Footer.tsx` + `BackToTop.tsx` | none | Quick Links / Our Services / Contact / Legal, dark `bg-ink` footer |
+| `Navbar` | `Navbar.tsx` | none — reads route from `usePathname` | Sticky header, real routes only |
+| `Footer` | `Footer.tsx` + `BackToTop.tsx` | none | Quick Links / Our Services / Contact / Legal, dark `bg-ink` footer. Also mounts `ScrollReveal`. No social icons until real profiles exist |
+| `ScrollReveal` | `ScrollReveal.tsx` (+ `revealDelay()` in `reveal.ts`) | none | Scroll-in animation for any element tagged `data-reveal` (`""`/`"left"`/`"right"`/`"zoom"`/`"line"`) with optional `style={revealDelay(ms)}`. Never put `data-reveal` on an element that also has its own hover `transition-*` — wrap it instead |
 | `SectionTag` | `SectionTag.tsx` | `children`, `className` | The small pill "eyebrow" label above a section heading |
 | `PageHero` | `PageHero.tsx` | `eyebrow?`, `title`, `description?`, `breadcrumbs` | Shared H1 header for every inner page |
 | `Breadcrumbs` | `Breadcrumbs.tsx` | `items: Crumb[]` | Visible trail + matching `BreadcrumbList` JSON-LD |
 | `JsonLd` | `JsonLd.tsx` | `data` | Structured data `<script>` — only ever real, verifiable content |
 | `ServicesGrid` | `ServicesGrid.tsx` | `heading?` | The 5-service card grid, shared by Home and `/services` |
-| `ContactForm` | `ContactForm.tsx` | none | React Hook Form + Zod (`features/contact/schemas/contact.schema.ts`), posts to `/api/contact` |
+| `ContactForm` | `ContactForm.tsx` | none | React Hook Form + Zod (`features/contact/schemas/contact.schema.ts`), posts to `/api/contact`, which forwards to the backend `POST /api/v1/public/quote-requests` → emailed to `QUOTE_RECIPIENT_EMAIL` |
 | `FaqAccordion` | `FaqAccordion.tsx` | `items: FaqItem[]` | Native `<details>`/`<summary>` accordion |
-| Home sections | `home/Hero.tsx`, `home/WhyChooseUs.tsx`, `home/BeforeAfterGallery.tsx`, `home/ProcessSteps.tsx`, `home/Testimonials.tsx`, `home/BlogTeaser.tsx` | none | Home-only sections; `WhyChooseUs` owns `id="compliance"`, `Testimonials` owns `id="reviews"` |
+| Home sections | `home/Hero.tsx`, `home/TrustStats.tsx`, `home/WhyChooseUs.tsx`, `home/ServicesShowcase.tsx` (+ `ShowcaseSlider.tsx`), `home/EcoFriendly.tsx`, `home/ProcessSteps.tsx`, `home/IndustriesMarquee.tsx`, `home/BlogTeaser.tsx`, `home/HomeFaq.tsx`, `home/ComplianceCta.tsx` | none | Home sections (`ProcessSteps`/`ComplianceCta` are reused on inner pages). `ServicesShowcase` is a looping right-to-left card slider fed by every image in `public/images/marketing/home/slideshow/` (file-name order; card title from the file name; a name matching a service's slug or display name — `&` counts as "and" — links to that service and shows its description). With an empty folder it falls back to the service photos |
 
-Data lives in `lib/constants/`: `business.ts` (real facts only), `marketing-services.ts` (the 5
+Data lives in `lib/constants/`: `business.ts` (real facts only), `marketing-services.ts` (the
 services), `industries.ts`, `projects.ts` (illustrative case studies, no invented client names),
-`blog.ts` (post metadata; bodies are placeholders until real copy exists), `faq.ts`.
+`blog.ts` (full article bodies, key takeaways and the related service per post), `faq.ts`.
 
 **Landing page conventions**
 
-- No client reviews have been supplied — `Testimonials` renders an honest empty state rather than
-  fabricated names/quotes. Replace the `REVIEWS` array in `home/Testimonials.tsx` once real,
-  attributed reviews exist; do not add placeholder names.
+- There is no client reviews section. It will return once a Google Business Profile exists and
+  real reviews can be linked/embedded — never add placeholder names or quotes.
+- Eco-friendly product copy (`home/EcoFriendly.tsx`) stays general until specific brands or
+  certifications are confirmed; don't name products or certifications that aren't verified.
 - Every indexable page sets its own `metadata` (or `generateMetadata` for `[slug]` routes) with a
   unique title/description and `alternates.canonical` — the root layout only supplies the
   `title.template` suffix and site-wide description fallback.
