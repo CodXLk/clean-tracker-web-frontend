@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Building2, Droplets, ShieldCheck, Sparkles, AppWindow, SprayCan, Layers, Wind } from "lucide-react";
+import { Building2, BrushCleaning, ShieldCheck, Sparkles, AppWindow, SprayCan, Layers, Wind } from "lucide-react";
 
 export interface ServiceDefinition {
     slug: string;
@@ -72,19 +72,21 @@ export const SERVICES: ServiceDefinition[] = [
         ],
     },
     {
-        slug: "carpet-steam-cleaning",
-        name: "Carpet Steam Cleaning",
-        shortDescription: "Commercial-grade carpet steam cleaning to remove heavy dirt and bacteria while extending carpet life.",
+        slug: "carpet-vacuum-cleaning",
+        name: "Carpet Vacuum Cleaning",
+        shortDescription:
+            "Commercial-grade carpet vacuum cleaning that lifts embedded dirt, dust and allergens and extends carpet life.",
         description:
-            "Commercial carpet steam cleaning removes embedded dirt, stains and odours from carpeted offices and common areas, helping extend the life of your flooring between replacements.",
+            "Our commercial carpet vacuum cleaning uses professional backpack and upright vacuums with HEPA filtration to lift embedded dirt, grit, dust and allergens from carpeted offices and common areas — keeping your floors presentable and helping extend their life between replacements.",
         metaDescription:
-            "Commercial carpet steam cleaning for offices and facilities across Australia from Primeway Property Services.",
-        icon: Droplets,
-        photo: "/images/marketing/home/service-carpet.jpg",
+            "Commercial carpet vacuum cleaning with HEPA-filtered equipment for offices and facilities across Australia from Primeway Property Services.",
+        icon: BrushCleaning,
+        photo: "/images/marketing/home/service-carpet-vacuum.jpg",
         included: [
-            "Hot water extraction (steam) cleaning",
-            "Stain and high-traffic wear treatment",
-            "Fast-drying process to limit facility downtime",
+            "Commercial backpack and upright vacuums with HEPA filtration",
+            "Edges, corners, under desks and high-traffic walkways",
+            "Removal of embedded dirt, dust, grit and allergens",
+            "Dry process with no drying time or facility downtime",
             "Available as a one-off or periodic service",
         ],
     },

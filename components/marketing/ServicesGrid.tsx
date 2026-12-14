@@ -8,7 +8,7 @@ const GALLERY_PHOTOS: Record<string, string> = {
     "regular-commercial-cleaning": "/images/marketing/services/gallery-regular-commercial-cleaning.jpg",
     "deep-cleaning": "/images/marketing/services/gallery-deep-cleaning.jpg",
     "hospital-grade-disinfecting": "/images/marketing/services/gallery-hospital-grade-disinfecting.jpg",
-    "carpet-steam-cleaning": "/images/marketing/services/gallery-carpet-steam-cleaning.jpg",
+    "carpet-vacuum-cleaning": "/images/marketing/services/gallery-carpet-vacuum-cleaning.jpg",
     "floor-scrubbing-strip-and-seal": "/images/marketing/services/gallery-floor-scrubbing-strip-and-seal.jpg",
     "commercial-window-cleaning": "/images/marketing/services/gallery-commercial-window-cleaning.jpg",
     "hygiene-services-and-consumables": "/images/marketing/services/gallery-hygiene-services-and-consumables.jpg",

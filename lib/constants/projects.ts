@@ -21,7 +21,7 @@ export const PROJECTS: ProjectCaseStudy[] = [
             "Ongoing scheduled cleaning for a multi-tenant corporate office, covering breakrooms, amenities and shared common areas.",
         scopeOfWork: [
             "Hospital-grade sanitisation of high-traffic breakrooms, amenities and common areas",
-            "Commercial carpet steam cleaning and high-touch workstation disinfection",
+            "Commercial carpet vacuum cleaning and high-touch workstation disinfection",
             "Internal glass partition polishing and streak-free window cleaning",
             "Commercial floor scrubbing, tile scrub-and-clean and protective sealing",
             "Eco-friendly, biodegradable cleaning chemicals with routine consumable restocking",
