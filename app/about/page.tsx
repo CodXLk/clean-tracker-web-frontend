@@ -14,7 +14,7 @@ import { PROJECTS } from "@/lib/constants/projects";
 export const metadata: Metadata = {
     title: "About Us",
     description:
-        "Primeway Property Services is a commercial cleaning company servicing businesses across Australia, established 2021. Learn about our team and approach.",
+        "Primeway Property Services is a commercial cleaning company servicing businesses across Australia, established 2015. Learn about our team and approach.",
     alternates: { canonical: "/about" },
 };
 

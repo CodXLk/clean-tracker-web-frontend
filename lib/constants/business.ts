@@ -5,7 +5,7 @@ export const BUSINESS = {
     legalName: "TOTO CLEANING PTY LTD",
     tradingAs: "Primeway Property Services",
     abn: "57 652 110 702",
-    foundedYear: 2021,
+    foundedYear: 2015,
     phone: "1800 890 991",
     phoneHref: "tel:1800890991",
     email: "info@primewayservices.com.au",

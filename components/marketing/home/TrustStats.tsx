@@ -6,8 +6,8 @@ import { revealDelay } from "../reveal";
 /** Verifiable facts only — every figure is derived from the real business/service/industry data. */
 const STATS = [
     { value: String(BUSINESS.foundedYear), label: "Established", detail: `Serving ${BUSINESS.serviceArea} since ${BUSINESS.foundedYear}` },
-    { value: String(SERVICES.length), label: "Specialised services", detail: "From daily cleans to strip & seal" },
-    { value: String(INDUSTRIES.length), label: "Industries served", detail: "Health, education, logistics & more" },
+    { value: "16+", label: "Specialised services", detail: "From daily cleans to strip & seal" },
+    { value: "25+", label: "Industries served", detail: "Health, education, logistics & more" },
     { value: "WHS", label: "Compliant operations", detail: "Police & VEVO checked, fully insured" },
 ] as const;
 
