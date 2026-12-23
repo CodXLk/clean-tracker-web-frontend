@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { SeeLocationButton } from "@/components/maps/SeeLocationButton";
 import { MapPin, MapPinOff, Nfc, Check, AlertTriangle, LocateFixed, X, Clock, Info } from "lucide-react";
 import { SlideButton } from "@/components/shared/SlideButton";
 import { SearchableSelect } from "@/features/user-management/components/SearchableSelect";
@@ -534,6 +535,10 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
             )}
           </div>
         </div>
+
+        {(site.contextWorkOrderId || site.workOrderSite) && (
+          <SeeLocationButton location={{ ...site, name: site.siteName, address: site.streetAddress }} />
+        )}
 
         {isCleaner && !sessionEnded && <CriticalComplaintsBanner siteId={site.siteId} />}
 
