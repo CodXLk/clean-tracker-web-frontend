@@ -7,6 +7,7 @@ import {
   useMyPendingAssignments,
 } from "@/features/assignment-approvals/hooks/useAssignmentApprovals";
 import type { PendingAssignment } from "@/features/assignment-approvals/schemas/assignmentApproval.schema";
+import { SeeLocationButton } from "@/components/maps/SeeLocationButton";
 import { ShiftPlanDialog } from "@/features/shifts/components/ShiftPlanDialog";
 
 /** Cleaner/supervisor card: slots they've been assigned to that await their acceptance. */
@@ -36,6 +37,7 @@ export function PendingAssignmentsCard() {
               <p className="flex items-center gap-1 truncate text-xs text-grey-500">
                 <MapPin size={12} aria-hidden /> {p.locationName}
               </p>
+              <SeeLocationButton location={p.location} className="mt-2" />
             </div>
             <button
               type="button"

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SiteLocationSchema } from "@/components/maps/siteLocation";
 
 // Mirrors backend PendingAssignmentResponse.
 export const PendingAssignmentSchema = z.object({
@@ -9,6 +10,8 @@ export const PendingAssignmentSchema = z.object({
   siteId: z.string().uuid().nullable().optional(),
   assignedAt: z.string().nullable().optional(),
   requiresShifts: z.boolean().optional().default(false),
+  /** Where a work order is; null for general sites. */
+  location: SiteLocationSchema.nullish(),
 });
 export type PendingAssignment = z.infer<typeof PendingAssignmentSchema>;
 export const PendingAssignmentListSchema = z.array(PendingAssignmentSchema);

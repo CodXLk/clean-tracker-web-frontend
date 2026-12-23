@@ -24,6 +24,7 @@ export const CleanerSiteSchema = z.object({
   streetAddress: z.string().nullable().optional(),
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
+  mapsLink: z.string().nullish(),
   geofenceRadiusMeters: z.number().nullable().optional(),
   nfcRegistered: z.boolean(),
   hasCoordinates: z.boolean(),

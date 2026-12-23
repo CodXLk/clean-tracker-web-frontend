@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, ListChecks, Hash, X, ChevronLeft, ChevronRight, ImageOff, DollarSign } from "lucide-react";
 import { Modal } from "@/components/shared/Modal";
+import { SeeLocationButton } from "@/components/maps/SeeLocationButton";
 import { useCertificateLabels } from "@/features/users/hooks/useCertificateTypes";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { COMPANY_MANAGER_ROLES } from "@/features/users/lib/permissions";
@@ -97,6 +98,7 @@ export function WorkOrderDetailModal({ open, onClose, workOrder }: WorkOrderDeta
               {WORK_ORDER_PRICE_TYPE_LABELS[workOrder.priceType]}: {formatPrice(workOrder)}
             </span>
           )}
+          <SeeLocationButton location={(currentWorkOrder.data ?? workOrder).location} />
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

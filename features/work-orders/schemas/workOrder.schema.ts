@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SiteLocationSchema } from "@/components/maps/siteLocation";
 
 // Mirrors backend WorkOrderStatus.
 export const WORK_ORDER_STATUS_VALUES = [
@@ -129,6 +130,8 @@ export const WorkOrderSchema = z.object({
     .default([]),
   /** The client asked for changes in the current review round (waiting for management). */
   changesRequested: z.boolean().default(false),
+  /** Where the site is (missing from older servers). */
+  location: SiteLocationSchema.nullish(),
 });
 export type WorkOrder = z.infer<typeof WorkOrderSchema>;
 export type WorkOrderClientReview = WorkOrder["clientReviews"][number];
