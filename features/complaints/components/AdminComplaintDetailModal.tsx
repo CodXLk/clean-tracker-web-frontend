@@ -8,6 +8,10 @@ import { PriorityBadge } from "@/components/shared/PriorityBadge";
 import { ImageLightbox } from "@/components/shared/ImageLightbox";
 import type { Complaint } from "@/features/complaints/types";
 import { formatDate, formatDateTime } from "@/lib/utils/format";
+import { preparePhotos } from "@/features/tasks/lib/photoLimits";
+
+/** Most photos a cleaner can attach when completing a complaint (mirrors the API). */
+const MAX_COMPLAINT_PHOTOS = 10;
 
 interface AdminComplaintDetailModalProps {
   open:      boolean;
@@ -191,9 +195,12 @@ export function AdminComplaintDetailModal({
     </div>
   ) : null;
 
-  function addPhotos(files: FileList | null) {
+  async function addPhotos(files: FileList | null) {
     if (!files) return;
-    setPhotos((prev) => [...prev, ...Array.from(files)]);
+    const room = MAX_COMPLAINT_PHOTOS - photos.length;
+    if (room <= 0) return;
+    const prepared = await preparePhotos(Array.from(files).slice(0, room));
+    setPhotos((prev) => [...prev, ...prepared].slice(0, MAX_COMPLAINT_PHOTOS));
   }
 
   function removePhoto(index: number) {

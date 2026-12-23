@@ -77,10 +77,11 @@ function CreateOnBehalf({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <section className="rounded-2xl bg-white p-4 shadow-sm">
-      <h3 className="mb-1 text-sm font-semibold text-on-surface">Start a draft for someone</h3>
+      <h3 className="mb-1 text-sm font-semibold text-on-surface">Prepare an invoice for someone</h3>
       <p className="mb-3 text-xs text-grey-500">
-        Cleaners and supervisors normally create their own invoices. A draft started here is still completed and
-        submitted by the person. Dates can&apos;t overlap another of their invoices; overlapping one of their drafts merges into it.
+        Cleaners and supervisors normally create their own invoices. You can also do it for them, including for someone who
+        has left: check the hours, submit it, then approve it yourself. They are told, and can see the draft and change it
+        until it is submitted. Dates can&apos;t overlap another of their invoices; overlapping one of their drafts merges into it.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-xs text-grey-600">
@@ -89,7 +90,7 @@ function CreateOnBehalf({ onOpen }: { onOpen: (id: string) => void }) {
             <option value="">Select cleaner or supervisor…</option>
             {people.map((p) => (
               <option key={p.userId} value={p.userId}>
-                {p.name} ({p.roles.map((r) => r.toLowerCase()).join(", ")})
+                {p.name} ({[...p.roles.map((r) => r.toLowerCase()), ...(p.active ? [] : ["has left"])].join(", ")})
               </option>
             ))}
           </select>

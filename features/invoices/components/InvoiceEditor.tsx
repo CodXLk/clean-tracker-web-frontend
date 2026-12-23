@@ -1,27 +1,32 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Download, FileText, Lock, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Download, FileText, Lock, Plus, RefreshCw } from "lucide-react";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { getErrorMessage } from "@/features/users/hooks/useCreateUser";
 import {
   SECTION_LABELS,
   STATUS_LABELS,
   STATUS_TONE,
+  approvalWarnings,
   formatMoney,
   hoursText,
   useChangeInvoicePeriod,
+  useDecideInvoiceDay,
   useEditInvoiceLine,
   useEditInvoiceLines,
   useInvoice,
   useInvoiceAction,
   useInvoicePart,
+  useRemoveInvoiceDay,
   useSaveInvoiceNotes,
   type Invoice,
   type InvoiceLine,
   type InvoicePart,
   type InvoiceSection,
 } from "@/features/invoices/hooks/useInvoices";
+import { CorrectionsCard } from "@/features/invoices/components/CorrectionsCard";
+import { AddDayForm } from "@/features/invoices/components/AddDayForm";
 import { InvoiceHistoryPanel } from "@/features/invoices/components/InvoiceHistoryPanel";
 import { dateTimeText, dayText } from "@/features/invoices/lib/format";
 import { cn } from "@/lib/utils/cn";
@@ -54,18 +59,29 @@ function groupLines(lines: InvoiceLine[]) {
 /** Descriptions that only repeat the section title are hidden to keep rows short. */
 const REDUNDANT_DESCRIPTIONS = new Set(["General cleaning", "Supervision / inspection", "Supervision cover"]);
 
+const FLAT_LABELS: Record<string, string> = {
+  WEEKLY: "weekly amount shared over the days",
+  MONTHLY: "monthly amount shared over the days",
+  YEARLY: "yearly amount shared over the days",
+};
+const isFlat = (l: InvoiceLine) => !!l.payType && l.payType in FLAT_LABELS;
+
+/** Rates are only sent to management; the person sees hours and pay. */
 function rateSummary(lines: InvoiceLine[]) {
+  const flat = lines.find(isFlat);
+  if (flat) return FLAT_LABELS[flat.payType!];
   const priced = lines.filter((l) => l.rateType !== "TOTAL");
   if (priced.length === 0) return null;
   const rates = new Set(priced.map((l) => `${l.finalRate ?? "none"}|${l.rateType}`));
   if (rates.size > 1) return "rates vary by day";
   const l = priced[0]!;
   if (l.finalRate == null) return "no rate set";
-  return `${formatMoney(l.finalRate)}${l.rateType === "PER_VISIT" ? " per visit" : "/h"}`;
+  return `${formatMoney(l.finalRate)}${l.rateType === "PER_VISIT" ? " per day" : "/h"}`;
 }
+
 /**
- * One invoice. The server decides what the viewer may do (`inv.can`): the person edits final hours on open lines
- * and completes each role part; management edits while pending, approves, returns or reopens, and sees the history.
+ * One invoice. The server decides what the viewer may do (`inv.can`): the person, or management for them, edits final
+ * hours on open lines and completes each role part; management edits while pending, approves, returns or reopens, and sees the history.
  */
 export function InvoiceEditor({ id, onBack, backLabel = "All invoices" }: { id: string; onBack: () => void; backLabel?: string }) {
   const { data: inv, isLoading, error: loadError } = useInvoice(id);
@@ -126,6 +142,7 @@ export function InvoiceEditor({ id, onBack, backLabel = "All invoices" }: { id: 
         </>
       )}
 
+      <CorrectionsCard inv={inv} />
       <NotesCard inv={inv} onError={setError} />
       {inv.can.viewHistory && <InvoiceHistoryPanel id={inv.id} />}
     </div>
@@ -161,7 +178,7 @@ function InvoiceHeader({ inv, onError, onDeleted }: { inv: Invoice; onError: (e:
       return;
     }
     try {
-      await action.mutateAsync({ id: inv.id, action: decision, comment: comment.trim() || undefined });
+      await action.mutateAsync({ id: inv.id, action: decision, comment: comment.trim() || undefined, expectedTotal: inv.totalAmount });
       setDecision(null);
       setComment("");
     } catch (e) {
@@ -279,6 +296,12 @@ function InvoiceHeader({ inv, onError, onDeleted }: { inv: Invoice; onError: (e:
 
 function StatusBanner({ inv }: { inv: Invoice }) {
   const messages: { tone: "error" | "warn" | "info" | "ok"; text: string }[] = [];
+  if (inv.can.onBehalf) {
+    messages.push({
+      tone: "info",
+      text: `You are preparing this invoice for ${inv.personName}, who can see it and change it too. Once it is submitted, you can approve it yourself.`,
+    });
+  }
   if (inv.status === "REJECTED" && inv.rejectionReason) {
     messages.push({
       tone: "error",
@@ -299,9 +322,19 @@ function StatusBanner({ inv }: { inv: Invoice }) {
       tone: "warn",
       text: inv.can.managerEdit
         ? `${inv.awaitingReviewLines} day(s) under review have no hours yet. Set their final hours before approving, or return the invoice.`
-        : `${inv.awaitingReviewLines} day(s) are under review (below the minimum working period or no attendance). Enter the hours you worked in the highlighted Final hours cells.`,
+        : `${inv.awaitingReviewLines} day(s) are under review (below the minimum working period or no attendance). Enter the hours ${inv.can.onBehalf ? "worked" : "you worked"} in the highlighted Final hours cells.`,
     });
   }
+  const undecided = inv.lines.filter((l) => l.manual && !l.decision).length;
+  if (undecided > 0 && inv.status !== "APPROVED" && inv.status !== "PAID") {
+    messages.push({
+      tone: "warn",
+      text: inv.can.managerEdit
+        ? `${undecided} day(s) were added without a check-in. Accept or decline each one before approving.`
+        : `${undecided} day(s) added without a check-in will be reviewed by management before they are paid.`,
+    });
+  }
+  for (const w of approvalWarnings(inv)) messages.push({ tone: "warn", text: w });
   for (const p of inv.pendingPurchases) messages.push({ tone: "info", text: p });
   if (messages.length === 0) return null;
   return (
@@ -333,6 +366,7 @@ function PartSection({ inv, part, isLast, onError, onNext }: {
   // Management sees what the person entered next to the final value; the person only sees the final column.
   const showPerson = inv.can.viewHistory;
   const cols = showPerson ? 7 : 6;
+  const [addingDay, setAddingDay] = useState(false);
 
   async function complete() {
     onError(null);
@@ -397,10 +431,22 @@ function PartSection({ inv, part, isLast, onError, onNext }: {
         )}
       </div>
       {inv.can.ownerEdit && (
-        <p className="border-b border-grey-100 px-4 py-2 text-xs text-grey-500">
-          Final hours are filled with your agreed hours. Highlighted days are under review — enter the hours you worked.
-          Change any other day only if it differs.
-        </p>
+        <div className="flex flex-col gap-2 border-b border-grey-100 px-4 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="max-w-3xl text-xs text-grey-500">
+              {inv.can.onBehalf
+                ? "Final hours are filled with the agreed hours. Enter the hours worked on highlighted days, change any other day only if it differs, and add a day that is missing."
+                : "Final hours are filled with your agreed hours. Highlighted days are under review — enter the hours you worked. Change any other day only if it differs. If a day you worked is missing, add it."}
+            </p>
+            {!addingDay && (
+              <button type="button" onClick={() => setAddingDay(true)}
+                className={`${button} inline-flex items-center gap-1 border border-grey-300 text-ink hover:bg-grey-50`}>
+                <Plus size={14} /> Add a day
+              </button>
+            )}
+          </div>
+          {addingDay && <AddDayForm inv={inv} role={part.role} onClose={() => setAddingDay(false)} />}
+        </div>
       )}
       {lines.length === 0 ? (
         <p className="py-10 text-center text-sm text-grey-500">No {part.label.toLowerCase()} hours in this period.</p>
@@ -428,7 +474,7 @@ function PartSection({ inv, part, isLast, onError, onNext }: {
                 </tr>
                 {s.sites.map((g) => (
                   <Fragment key={`${s.section}-${g.site}`}>
-                    {s.section !== "HAND_CARRY" && (
+                    {s.section !== "HAND_CARRY" && s.section !== "ADJUSTMENT" && (
                       <SiteHeader inv={inv} site={g.site} lines={g.lines} cols={cols} onError={onError} />
                     )}
                     {g.lines.map((l) => (
@@ -459,8 +505,9 @@ function SiteHeader({ inv, site, lines, cols, onError }: {
 }) {
   const bulk = useEditInvoiceLines();
   const [rate, setRate] = useState<string | null>(null);
-  const summary = rateSummary(lines);
+  const summary = inv.can.viewHistory || lines.some(isFlat) ? rateSummary(lines) : null;
   const hourly = lines.filter((l) => l.rateType !== "TOTAL");
+  const canChangeRate = inv.can.managerEdit && hourly.length > 0 && !lines.some(isFlat);
   const finalHours = hourly.reduce((a, l) => a + l.finalMinutes, 0);
   const subtotal = lines.reduce((a, l) => a + (l.amount ?? 0), 0);
 
@@ -486,7 +533,7 @@ function SiteHeader({ inv, site, lines, cols, onError }: {
         <span className="font-semibold text-on-surface">{site}</span>
         {summary && <span className="ml-2">· {summary}</span>}
         {hourly.length > 0 && <span className="ml-2">· {hoursText(finalHours)} h</span>}
-        {inv.can.managerEdit && hourly.length > 0 && (
+        {canChangeRate && (
           rate == null ? (
             <button type="button" onClick={() => setRate(String(hourly[0]?.finalRate ?? ""))}
               className="ml-2 text-primary hover:underline">change rate</button>
@@ -512,9 +559,13 @@ function LineRow({ inv, line, showPerson, onError }: {
   onError: (e: string | null) => void;
 }) {
   const edit = useEditInvoiceLine();
+  const removeDay = useRemoveInvoiceDay();
+  const decideDay = useDecideInvoiceDay();
   const manager = inv.can.managerEdit;
+  const declined = line.decision === "DECLINED";
   const total = line.rateType === "TOTAL";
   const purchase = line.section === "HAND_CARRY";
+  const correction = line.section === "ADJUSTMENT";
   const finalValue = line.missingHours ? "" : total ? (line.amount ?? 0).toFixed(2) : (line.finalMinutes / 60).toFixed(2);
   const [value, setValue] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -528,6 +579,15 @@ function LineRow({ inv, line, showPerson, onError }: {
       setValue(null);
       setNote(null);
       setNoteOpen(false);
+    } catch (e) {
+      onError(getErrorMessage(e));
+    }
+  }
+
+  async function run(action: () => Promise<unknown>) {
+    onError(null);
+    try {
+      await action();
     } catch (e) {
       onError(getErrorMessage(e));
     }
@@ -550,7 +610,7 @@ function LineRow({ inv, line, showPerson, onError }: {
 
   return (
     <tr className={cn("border-t border-grey-100 align-top", line.problem && "bg-error/5",
-      line.missingHours && !line.problem && "bg-status-pending/10",
+      line.missingHours && !line.problem && "bg-status-pending/10", declined && "opacity-60",
       line.needsReview && !line.missingHours && !line.problem && "bg-status-pending/5")}>
       <td className="whitespace-nowrap px-3 py-2 text-grey-700">{dayText(line.lineDate)}</td>
       <td className="px-3 py-2">
@@ -559,11 +619,36 @@ function LineRow({ inv, line, showPerson, onError }: {
             {line.poId && !purchase ? `PO ${line.poId} · ` : ""}
             {description}
             {purchase && line.siteName ? ` → ${line.siteName}` : ""}
+            {correction && line.siteName ? ` (${line.siteName})` : ""}
           </span>
         )}
         {purchase && line.items.length > 0 && <PurchaseItems items={line.items} />}
         {line.problem ? (
           <span className="flex items-start gap-1 text-[11px] text-error"><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {line.problem}</span>
+        ) : line.manual ? (
+          <span className={cn("flex flex-wrap items-center gap-x-2 text-[11px]", line.decision ? "text-grey-600" : "text-status-pending")}>
+            <span className="flex items-center gap-1">
+              {line.decision === "ACCEPTED" ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
+              {line.decision === "ACCEPTED" ? "No check-in — accepted by management"
+                : declined ? "No check-in — declined, not paid" : "No check-in — needs management's review"}
+            </span>
+            {inv.can.managerEdit && (
+              <>
+                {line.decision !== "ACCEPTED" && (
+                  <button type="button" disabled={decideDay.isPending} className="font-semibold text-primary hover:underline"
+                    onClick={() => void run(() => decideDay.mutateAsync({ id: inv.id, lineId: line.id, accept: true }))}>Accept</button>
+                )}
+                {!declined && (
+                  <button type="button" disabled={decideDay.isPending} className="font-semibold text-error hover:underline"
+                    onClick={() => void run(() => decideDay.mutateAsync({ id: inv.id, lineId: line.id, accept: false }))}>Decline</button>
+                )}
+              </>
+            )}
+            {inv.can.ownerEdit && (
+              <button type="button" disabled={removeDay.isPending} className="font-semibold text-error hover:underline"
+                onClick={() => void run(() => removeDay.mutateAsync({ id: inv.id, lineId: line.id }))}>Remove</button>
+            )}
+          </span>
         ) : line.needsReview ? (
           <span className="flex items-start gap-1 text-[11px] text-status-pending"><AlertTriangle size={12} className="mt-0.5 shrink-0" /> {line.lockReason}</span>
         ) : line.locked && line.lockReason ? (
@@ -590,7 +675,12 @@ function LineRow({ inv, line, showPerson, onError }: {
       </td>
       <td className="px-3 py-2 text-right text-grey-700">{total ? "—" : hoursText(line.actualMinutes)}</td>
       <td className="px-3 py-2 text-right text-grey-700">{total ? "—" : hoursText(line.agreedMinutes)}</td>
-      {showPerson && <td className="px-3 py-2 text-right text-grey-700">{purchase ? "—" : personValue}</td>}
+      {showPerson && (
+        <td className={cn("px-3 py-2 text-right text-grey-700", line.hoursChanged && "bg-status-pending/15 font-semibold text-status-pending")}
+          title={line.hoursChanged ? "Differs from what the system filled in" : undefined}>
+          {purchase || correction ? "—" : personValue}
+        </td>
+      )}
       <td className="px-3 py-2 text-right font-medium">
         {line.editable ? (
           <input
@@ -612,7 +702,7 @@ function LineRow({ inv, line, showPerson, onError }: {
           hoursText(line.finalMinutes)
         )}
         {total && line.editable && <span className="block text-[10px] text-grey-500">amount ($)</span>}
-        {overridden && line.editable && (
+        {overridden && line.editable && !(line.manual && !manager) && (
           <button type="button" onClick={() => save({ reset: true })} className="block w-full text-right text-[10px] text-primary hover:underline">
             reset
           </button>

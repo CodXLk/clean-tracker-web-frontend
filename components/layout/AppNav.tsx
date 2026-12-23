@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BarChart3,
   Briefcase,
   ChevronDown,
   ClipboardList,
@@ -74,6 +75,7 @@ const NAV_ITEMS: NavItemConfig[] = [
   { label: "Outsource Projects", href: "/admin/outsource", icon: Handshake },
   { label: "Cleaner Logs", href: "/admin/cleaner-logs", icon: Footprints },
   { label: "Invoices", href: "/admin/invoices", icon: Receipt },
+  { label: "Reports", href: "/admin/reports", icon: BarChart3 },
   { label: "Client Site Management", href: "/admin/client-site-management", icon: CalendarCheck },
   { label: "Clients", href: "/admin/clients", icon: ContactRound },
   { label: "Announcements", href: "/admin/announcements", icon: Megaphone },
@@ -113,6 +115,7 @@ const ADMIN_ORDERED_HREFS = [
   "/admin/complaints",
   "/admin/cleaner-logs",
   "/admin/invoices",
+  "/admin/reports",
   "/admin/announcements",
   "/dashboard/profile",
 ];
@@ -154,7 +157,9 @@ const NON_CLIENT_NAV_ITEMS: NavItemConfig[] = NAV_ITEMS.filter(
     item.href !== "/dashboard/tasks" &&
     item.href !== "/dashboard/inspections" &&
     item.href !== "/dashboard/invoices" &&
-    item.href !== "/admin/item-requests",
+    item.href !== "/admin/item-requests" &&
+    // Reports are for super admins and company admins only (ADMIN_NAV_ITEMS).
+    item.href !== "/admin/reports",
 );
 
 /** The nav items visible to the current user, based on role. */
@@ -204,6 +209,7 @@ const SECTION_TITLES: ReadonlyArray<readonly [string, string]> = [
   ["/admin/client-site-management", "Client Site Management"],
   ["/admin/cleaner-logs", "Cleaner Logs"],
   ["/admin/invoices", "Invoices"],
+  ["/admin/reports", "Reports"],
   ["/admin/client-work-orders", "Work Orders"],
   ["/admin/client-invoices", "Invoices"],
   ["/admin/notifications", "Notifications"],

@@ -139,7 +139,7 @@ export function ClientDashboard() {
 
       <div className="grid grid-cols-3 gap-3">
         {[
-          { icon: Building2, bg: "bg-[#2B7FFF]/10", fg: "text-[#2B7FFF]", value: d.totalSites, label: "Total Sites", badge: undefined },
+          { icon: Building2, bg: "bg-[#2B7FFF]/10", fg: "text-[#2B7FFF]", value: d.totalSites, label: "Active Sites", badge: undefined },
           {
             icon: CalendarCheck2, bg: "bg-[#ED5F25]/10", fg: "text-[#ED5F25]", value: d.todaySites, label: "Today's Sites",
             badge: counts.CLEANING_IN_PROGRESS > 0 ? `${counts.CLEANING_IN_PROGRESS} live` : undefined,

@@ -7,6 +7,7 @@ import { SearchableSelect, type SelectOption } from "@/features/user-management/
 import { getErrorMessage } from "@/features/users/hooks/useCreateUser";
 import { useClientSiteOptions, useCreateClientComplaint } from "@/features/complaints/hooks/useClientComplaints";
 import type { Complaint } from "@/features/complaints/schemas/complaint.schema";
+import { preparePhotos } from "@/features/tasks/lib/photoLimits";
 
 const MAX_PHOTOS = 10;
 const ALL = "";
@@ -68,10 +69,11 @@ export function ClientComplaintModal({ open, onClose, onCreated }: ClientComplai
     onClose();
   }
 
-  function addFiles(list: FileList | null) {
+  async function addFiles(list: FileList | null) {
     if (!list) return;
     const images = Array.from(list).filter((f) => f.type.startsWith("image/"));
-    setPhotos((prev) => [...prev, ...images].slice(0, MAX_PHOTOS));
+    const prepared = await preparePhotos(images.slice(0, MAX_PHOTOS));
+    setPhotos((prev) => [...prev, ...prepared].slice(0, MAX_PHOTOS));
   }
 
   function submit() {

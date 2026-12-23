@@ -31,6 +31,8 @@ import { useMe } from "@/features/auth/hooks/useMe";
 import { useInvoiceAccess } from "@/features/invoices/hooks/useInvoices";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { useMyAttendanceHistory } from "@/features/attendance/hooks/useAttendance";
+import { MyRatingModal } from "@/features/ratings/components/RatingDetails";
+import { scoreText, useMyRating } from "@/features/ratings/hooks/useRatings";
 import { useMyTasks } from "@/features/tasks/hooks/useTasks";
 import { toLocalDateString } from "@/features/tasks/lib/task-utils";
 import { cn } from "@/lib/utils/cn";
@@ -52,12 +54,10 @@ interface StatCard {
 }
 
 // Metadata only — values are computed from real data in the component below.
-// "Avg. Rating" has no backing data anywhere in the system yet (no rating concept
-// exists in the backend), so it stays a placeholder until that's built.
 const STATS_META = [
   { label: "Tasks Completed", icon: ClipboardCheck, iconColor: "text-ink",    iconBg: "bg-primary/10"    },
   { label: "Total Hours",     icon: Clock,          iconColor: "text-[#ED5F25]",  iconBg: "bg-[#ED5F25]/10"  },
-  { label: "Avg. Rating",     icon: Star,           iconColor: "text-ink",    iconBg: "bg-primary/10"    },
+  { label: "Rating",          icon: Star,           iconColor: "text-ink",    iconBg: "bg-primary/10"    },
   { label: "Days Active",     icon: CalendarCheck,  iconColor: "text-purple-600", iconBg: "bg-purple-100"    },
 ] satisfies Omit<StatCard, "value">[];
 
@@ -103,6 +103,8 @@ export default function ProfilePage() {
   const showStats = !!me.data && !accountOnly;
   const taskHistory = useMyTasks(accountCreatedDate, today, undefined, showStats);
   const attendanceHistory = useMyAttendanceHistory(showStats);
+  const rating = useMyRating(showStats);
+  const [ratingOpen, setRatingOpen] = useState(false);
 
   const tasksCompleted = (taskHistory.data ?? []).filter((t) => t.status === "COMPLETED").length;
   const daysActive = new Set((attendanceHistory.data ?? []).map((log) => log.occurrenceDate)).size;
@@ -115,7 +117,7 @@ export default function ProfilePage() {
   const stats: StatCard[] = [
     { ...STATS_META[0], value: taskHistory.isLoading ? "…" : String(tasksCompleted) },
     { ...STATS_META[1], value: attendanceHistory.isLoading ? "…" : Math.round(totalHours).toLocaleString() },
-    { ...STATS_META[2], value: "9.2/10" },
+    ...(rating.data?.eligible ? [{ ...STATS_META[2], value: scoreText(rating.data.rating?.score) }] : []),
     { ...STATS_META[3], value: attendanceHistory.isLoading ? "…" : String(daysActive) },
   ];
 
@@ -144,7 +146,7 @@ export default function ProfilePage() {
           </div>
 
           {showStats && (
-          <div className="mb-6 grid grid-cols-4 gap-2 sm:gap-4">
+          <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
             {stats.map((stat) => (
               <AdminStatCard
                 key={stat.label}
@@ -230,6 +232,19 @@ export default function ProfilePage() {
                     </button>
                   );
                 })}
+
+                {rating.data?.eligible && (
+                  <button
+                    onClick={() => setRatingOpen(true)}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-grey-50"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Star size={18} className="text-grey-700" />
+                      <span className="text-sm font-medium text-on-surface">My rating</span>
+                    </div>
+                    <ChevronRight size={16} className="text-grey-500" />
+                  </button>
+                )}
 
                 {hasShifts && (
                   <button
@@ -403,6 +418,19 @@ export default function ProfilePage() {
                 );
               })}
 
+              {rating.data?.eligible && (
+                <button
+                  onClick={() => setRatingOpen(true)}
+                  className="flex w-full items-center justify-between rounded-2xl bg-white px-4 py-3 shadow-sm text-left transition-shadow hover:shadow-md"
+                >
+                  <div className="flex items-center gap-3">
+                    <Star size={18} className="text-grey-700" />
+                    <span className="text-sm font-medium text-on-surface">My rating</span>
+                  </div>
+                  <ChevronRight size={16} className="text-grey-500" />
+                </button>
+              )}
+
               {hasShifts && (
                 <button
                   onClick={() => router.push("/dashboard/shifts")}
@@ -532,6 +560,7 @@ export default function ProfilePage() {
         onClose={() => setDocumentsOpen(false)}
         user={me.data ?? null}
       />
+      <MyRatingModal open={ratingOpen} onClose={() => setRatingOpen(false)} />
       <SignOutConfirmModal
         open={signOutOpen}
         onConfirm={handleSignOut}

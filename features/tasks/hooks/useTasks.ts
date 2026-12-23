@@ -97,6 +97,8 @@ export function useCompleteTasks() {
       // Background refresh: returning it would keep the action spinning until every task list reloaded.
       void queryClient.invalidateQueries({ queryKey: taskKeys.all });
     },
+    // A refusal (task cancelled, already completed elsewhere…) means this list is out of date: reload it.
+    onError: () => void queryClient.invalidateQueries({ queryKey: taskKeys.all }),
   });
 }
 
@@ -168,6 +170,7 @@ export function useReviewComplete() {
       // Background refresh: returning it would keep the action spinning until every task list reloaded.
       void queryClient.invalidateQueries({ queryKey: taskKeys.all });
     },
+    onError: () => void queryClient.invalidateQueries({ queryKey: taskKeys.all }),
   });
 }
 
@@ -206,6 +209,7 @@ export function useCompleteForInspection() {
       // Background refresh: returning it would keep the action spinning until every task list reloaded.
       void queryClient.invalidateQueries({ queryKey: taskKeys.all });
     },
+    onError: () => void queryClient.invalidateQueries({ queryKey: taskKeys.all }),
   });
 }
 
@@ -227,6 +231,7 @@ export function useSubmitInspection() {
       // Background refresh: returning it would keep the action spinning until every task list reloaded.
       void queryClient.invalidateQueries({ queryKey: taskKeys.all });
     },
+    onError: () => void queryClient.invalidateQueries({ queryKey: taskKeys.all }),
   });
 }
 
@@ -271,5 +276,6 @@ export function useInspectionOutcome() {
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       if (result.complaintId) queryClient.invalidateQueries({ queryKey: complaintKeys.all });
     },
+    onError: () => void queryClient.invalidateQueries({ queryKey: taskKeys.all }),
   });
 }
