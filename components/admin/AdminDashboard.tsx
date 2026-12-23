@@ -911,7 +911,7 @@ export function AdminDashboard() {
         {[
           { href: "/admin/cleaner-management", icon: Users2, bg: "bg-primary/10", fg: "text-ink", value: d.totals.cleaners, label: "Total Cleaners", badge: undefined },
           { href: "/admin/users", icon: UserCog, bg: "bg-purple-100", fg: "text-purple-600", value: d.totals.supervisors, label: "Total Supervisors", badge: undefined },
-          { href: "/admin/user-management/sites", icon: Building2, bg: "bg-[#2B7FFF]/10", fg: "text-[#2B7FFF]", value: d.totals.sites, label: "Total Sites", badge: undefined },
+          { href: "/admin/user-management/sites", icon: Building2, bg: "bg-[#2B7FFF]/10", fg: "text-[#2B7FFF]", value: d.totals.sites, label: "Active Sites", badge: d.totals.workOrderSites != null ? `${d.totals.generalSites} general · ${d.totals.workOrderSites} work order` : undefined },
           {
             href: `${DASH}?tab=site-schedule`, icon: CalendarCheck2, bg: "bg-[#ED5F25]/10", fg: "text-[#ED5F25]",
             value: statusLoading ? "…" : cleaningDays.length, label: "Today's Sites",

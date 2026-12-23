@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Settings2,
   Layers,
+  DollarSign,
 } from "lucide-react";
 import { PanelOrModal } from "@/components/shared/PanelOrModal";
 import { TextField } from "@/components/shared/TextField";
@@ -45,6 +46,12 @@ import { useClients } from "@/features/user-management/hooks/useClients";
 import { useCreateSite, useUpdateSite } from "@/features/user-management/hooks/useSites";
 import { useCertificateTypes } from "@/features/users/hooks/useCertificateTypes";
 import { useAttendancePolicy } from "@/features/attendance/hooks/useAttendancePolicy";
+import { useMe } from "@/features/auth/hooks/useMe";
+import { EffectiveDateField } from "@/features/site-amounts/components/EffectiveDateField";
+import { SiteAmountFields } from "@/features/site-amounts/components/SiteAmountFields";
+import { useAmountsForm } from "@/features/site-amounts/hooks/useSiteAmounts";
+import { isAdminRole } from "@/lib/auth/roles";
+import { todayISODate } from "@/lib/utils/format";
 import { AddCertificateTypeButton } from "@/features/users/components/AddCertificateTypeButton";
 import { MANDATORY_CERTIFICATE_KEYS, isMandatoryCertificate } from "@/features/users/schemas/document.schema";
 import { isNfcSupported, readNfcTag, NfcError } from "@/lib/nfc";
@@ -158,6 +165,7 @@ export function SiteFormModal({ open, onClose, site, embedded, workOrderSite = f
   const certOptions = useCertificateTypes();
   const policy = useAttendancePolicy();
   const active = isEdit ? updateMutation : createMutation;
+  const { data: me } = useMe();
 
   // On create, chain straight into a dedicated Floors modal (whose own "manage areas"
   // action opens a further Areas modal) instead of showing floors inline in this modal.
@@ -178,6 +186,11 @@ export function SiteFormModal({ open, onClose, site, embedded, workOrderSite = f
     resolver: zodResolver(SiteFormSchema),
     defaultValues: EMPTY,
   });
+
+  // Amounts are for super admins, company admins and client service managers only.
+  const showAmounts = !isWorkOrderSite && isAdminRole(me?.role);
+  const amounts = useAmountsForm(site?.id, open && showAmounts, watch("startDate") || todayISODate());
+  const [amountsError, setAmountsError] = useState<string | null>(null);
 
   const selectedCompanyId = watch("clientCompanyId");
   const selectedClientId = watch("clientId");
@@ -255,6 +268,8 @@ export function SiteFormModal({ open, onClose, site, embedded, workOrderSite = f
     );
     createMutation.reset();
     updateMutation.reset();
+    amounts.reset();
+    setAmountsError(null);
     setFloorsModalSite(null);
     setNfcMessage(null);
     setNfcScanning(false);
@@ -322,15 +337,18 @@ export function SiteFormModal({ open, onClose, site, embedded, workOrderSite = f
   }
 
   function onSubmit(values: SiteFormInput) {
+    const { request, error } = showAmounts ? amounts.build() : {};
+    setAmountsError(error ?? null);
+    if (error) return;
     if (isEdit && site) {
       // The update API ignores an omitted radius, so clearing the field sends the system default.
       const input =
         values.geofenceRadiusMeters == null && site.geofenceRadiusMeters != null
           ? { ...values, geofenceRadiusMeters: DEFAULT_GEOFENCE_RADIUS_METERS }
           : values;
-      updateMutation.mutate({ id: site.id, input }, { onSuccess: onClose });
+      updateMutation.mutate({ id: site.id, input: { ...input, amounts: request } }, { onSuccess: onClose });
     } else {
-      createMutation.mutate(values, {
+      createMutation.mutate({ ...values, amounts: request }, {
         onSuccess: (created) => {
           onClose();
           setFloorsModalSite(created);
@@ -893,6 +911,23 @@ export function SiteFormModal({ open, onClose, site, embedded, workOrderSite = f
           </FormSection>
         )}
 
+        {showAmounts && (
+          <FormSection icon={DollarSign} title="Amounts" className="lg:col-span-2"
+            description="Only super admins, company admins and client service managers can see these. You can add them later, but nobody can create an invoice for this site until all three are set.">
+            {isEdit && !amounts.current ? (
+              <p className="text-sm text-grey-500">
+                {amounts.query.isError ? "The amounts couldn't be loaded. Close and open this window again." : "Loading amounts…"}
+              </p>
+            ) : (
+              <>
+                <SiteAmountFields value={amounts.form} onChange={amounts.setForm} />
+                <EffectiveDateField amounts={amounts} />
+              </>
+            )}
+            {amountsError && <p role="alert" className="text-sm font-medium text-error">{amountsError}</p>}
+          </FormSection>
+        )}
+
         {isEdit && site && (
           <FormSection icon={Layers} title="Floors & areas" className="lg:col-span-2">
             <FloorsSection siteId={site.id} />
@@ -900,6 +935,9 @@ export function SiteFormModal({ open, onClose, site, embedded, workOrderSite = f
         )}
         </div>
 
+        {amountsError && (
+          <p role="alert" className="rounded-lg bg-error/10 px-3 py-2 text-sm font-medium text-error">Amounts: {amountsError}</p>
+        )}
         {active.isError && (
           <p role="alert" className="rounded-lg bg-error/10 px-3 py-2 text-sm font-medium text-error">
             {getErrorMessage(active.error)}

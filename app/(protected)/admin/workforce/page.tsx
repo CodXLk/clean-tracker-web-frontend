@@ -17,6 +17,7 @@ import { SiteRoster, type RosterTaskScope } from "@/features/user-management/com
 import { isSelectableInOperations, isWorkOrderOnlySite } from "@/features/user-management/schemas/site.schema";
 import { CleanerManagement } from "@/features/cleaners/components/CleanerManagement";
 import { StaffManagement } from "@/features/users/components/StaffManagement";
+import { RatingsTab } from "@/features/ratings/components/RatingsTab";
 import { LeaveManagementTab } from "@/features/leave/components/LeaveManagementTab";
 import { ShiftRequestsTab } from "@/features/shifts/components/ShiftRequestsTab";
 import { DocumentReviewModal } from "@/features/users/components/DocumentReviewModal";
@@ -30,7 +31,7 @@ import { cn } from "@/lib/utils/cn";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────────
 
-const MANAGER_TABS = ["Operations", "Work Orders", "Sites", "Cleaners", "Supervisors", "Leave", "Shift Requests", "Task Templates"] as const;
+const MANAGER_TABS = ["Operations", "Work Orders", "Sites", "Cleaners", "Supervisors", "Ratings", "Leave", "Shift Requests", "Task Templates"] as const;
 type Tab = (typeof MANAGER_TABS)[number];
 
 /** URL-friendly slug per tab, so the selection survives refreshes and can be linked. */
@@ -40,6 +41,7 @@ const TAB_SLUG: Record<Tab, string> = {
   Sites: "sites",
   Cleaners: "cleaners",
   Supervisors: "supervisors",
+  Ratings: "ratings",
   Leave: "leave",
   "Shift Requests": "shift-requests",
   "Task Templates": "templates",
@@ -50,6 +52,7 @@ const SLUG_TAB: Record<string, Tab> = {
   sites: "Sites",
   cleaners: "Cleaners",
   supervisors: "Supervisors",
+  ratings: "Ratings",
   leave: "Leave",
   "shift-requests": "Shift Requests",
   templates: "Task Templates",
@@ -361,6 +364,7 @@ function WorkforceContent() {
           {tab === "Work Orders" && <WorkOrdersSection />}
           {tab === "Cleaners" && <CleanerManagement />}
           {tab === "Supervisors" && <StaffManagement role="SUPERVISOR" noun="supervisor" />}
+          {tab === "Ratings" && <RatingsTab />}
           {tab === "Leave" && <LeaveManagementTab />}
           {tab === "Shift Requests" && <ShiftRequestsTab />}
           {tab === "Task Templates" && <TaskTemplatesTab />}

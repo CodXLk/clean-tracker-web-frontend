@@ -36,6 +36,17 @@ export function landingPath(role: string | null | undefined): string {
   return isAdminRole(role) || role === "CLIENT" ? "/admin/dashboard" : "/dashboard";
 }
 
+/** Income, expense and profit reports are for super admins and company admins only (mirrors the API). */
+export const REPORTS_HREF = "/admin/reports";
+
+export function canViewReports(role: string | null | undefined): boolean {
+  return role === "SUPER_ADMIN" || role === "COMPANY_ADMIN";
+}
+
+export function isReportsRoute(pathname: string): boolean {
+  return pathname === REPORTS_HREF || pathname.startsWith(`${REPORTS_HREF}/`);
+}
+
 /**
  * Reads the (unverified) `role` claim from a JWT payload. Used only for client-side
  * routing decisions — the backend still enforces real authorization on every request.

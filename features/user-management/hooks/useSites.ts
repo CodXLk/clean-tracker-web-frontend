@@ -9,9 +9,14 @@ import {
   type Site,
   type SiteFormInput,
 } from "@/features/user-management/schemas/site.schema";
+import { invalidateSiteAmounts } from "@/features/site-amounts/hooks/useSiteAmounts";
+import type { SiteAmountsRequest } from "@/features/site-amounts/lib/amounts";
 import { areaKeys, floorKeys, siteKeys } from "./keys";
 
-function toPayload(input: SiteFormInput): Record<string, unknown> {
+/** The site form plus its amounts, when they were entered or changed. */
+export type SiteSaveInput = SiteFormInput & { amounts?: SiteAmountsRequest };
+
+function toPayload(input: SiteSaveInput): Record<string, unknown> {
   const payload: Record<string, unknown> = {
     clientCompanyId: input.clientCompanyId,
     clientId: input.clientId,
@@ -56,6 +61,7 @@ function toPayload(input: SiteFormInput): Record<string, unknown> {
   payload.cleaningTemplates = (input.cleaningTemplates ?? [])
     .filter((t) => t.templateId)
     .map((t) => ({ templateId: t.templateId, profileIndexes: t.profileIndexes ?? [] }));
+  if (input.amounts) payload.amounts = input.amounts;
   return payload;
 }
 
@@ -87,22 +93,28 @@ export function useClientPortalSites(enabled = true) {
 export function useCreateSite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: SiteFormInput) => {
+    mutationFn: async (input: SiteSaveInput) => {
       const { data } = await clientApi.post(ENDPOINTS.sites.create, toPayload(input));
       return SiteSchema.parse(data);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: siteKeys.lists() }),
+    onSuccess: () => {
+      invalidateSiteAmounts(queryClient);
+      return queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
+    },
   });
 }
 
 export function useUpdateSite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, input }: { id: string; input: SiteFormInput }) => {
+    mutationFn: async ({ id, input }: { id: string; input: SiteSaveInput }) => {
       const { data } = await clientApi.put(ENDPOINTS.sites.byId(id), toPayload(input));
       return SiteSchema.parse(data);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: siteKeys.lists() }),
+    onSuccess: () => {
+      invalidateSiteAmounts(queryClient);
+      return queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
+    },
   });
 }
 

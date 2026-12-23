@@ -64,3 +64,17 @@ async function downscalePhoto(file: File): Promise<File> {
 export function preparePhotos(files: File[]): Promise<File[]> {
   return Promise.all(files.map(downscalePhoto));
 }
+
+/**
+ * The stage's count against the limit for a selection: the most photos any one selected task has. The limit is
+ * per task, so a selection spanning several areas may show each area's own photos (e.g. 10 thumbnails, 5 per area).
+ * Photos without occurrence info (older servers) count as attached to every selected task.
+ */
+export function photosPerTask(photos: { occurrences?: string[] | null }[]): number {
+    if (photos.some((p) => !p.occurrences || p.occurrences.length === 0)) return photos.length;
+    const perTask = new Map<string, number>();
+    for (const p of photos) {
+        for (const key of p.occurrences ?? []) perTask.set(key, (perTask.get(key) ?? 0) + 1);
+    }
+    return Math.max(0, ...perTask.values());
+}

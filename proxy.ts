@@ -7,6 +7,8 @@ import {
   isSupervisorRouteAllowed,
   isClientRouteAllowed,
   isAccessTokenExpired,
+  isReportsRoute,
+  canViewReports,
 } from "@/lib/auth/roles";
 
 const PROTECTED_PREFIXES = ["/dashboard", "/admin"];
@@ -59,6 +61,11 @@ export function proxy(request: NextRequest) {
     // Clients only reach the client portal sections.
     if (isProtected && role === "CLIENT" && !isClientRouteAllowed(pathname)) {
       return NextResponse.redirect(new URL("/admin/dashboard", request.url));
+    }
+
+    // Financial reports: super admins and company admins only.
+    if (isReportsRoute(pathname) && !canViewReports(role)) {
+      return NextResponse.redirect(new URL(landingPath(role), request.url));
     }
   }
 

@@ -30,6 +30,8 @@ export const DraftPhotoSchema = z.object({
   id: z.string().uuid(),
   url: z.string().optional(),
   type: PhotoStageSchema.nullish().default("AFTER"),
+  /** The selected occurrences ("taskId|date") this photo is attached to (older servers don't send it). */
+  occurrences: z.array(z.string()).nullish(),
 });
 export const DraftPhotoListSchema = z.array(DraftPhotoSchema);
 export type DraftPhoto = z.infer<typeof DraftPhotoSchema>;

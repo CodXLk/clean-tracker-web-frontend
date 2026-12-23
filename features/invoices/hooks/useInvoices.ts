@@ -52,6 +52,7 @@ export interface RateInput {
   publicHolidayMultiplier?: number | null;
   supervisionWeekendMultiplier?: number | null;
   supervisionPublicHolidayMultiplier?: number | null;
+  reason?: string;
 }
 
 /** A person's own agreement at a site (cleaner or supervisor): hours and/or their own rate for a date range. */
@@ -82,6 +83,7 @@ export interface AgreedHoursInput {
   rateType?: RateType | null;
   hourlyRate?: number | null;
   perVisitAmount?: number | null;
+  reason?: string;
 }
 
 export const PersonSchema = z.object({
@@ -89,6 +91,8 @@ export const PersonSchema = z.object({
   name: z.string(),
   email: optStr,
   roles: z.array(z.string()).default([]),
+  /** False: they have left, but may still have an invoice to finish. */
+  active: z.boolean().default(true),
 });
 export type InvoicePerson = z.infer<typeof PersonSchema>;
 
@@ -100,6 +104,7 @@ export const SECTIONS = [
   "SUPERVISION_COVER",
   "SUPERVISION_WO",
   "HAND_CARRY",
+  "ADJUSTMENT",
 ] as const;
 export type InvoiceSection = (typeof SECTIONS)[number];
 export type PartRole = "CLEANER" | "SUPERVISOR";
@@ -142,6 +147,13 @@ export const InvoiceLineSchema = z.object({
   purchaseOrderId: z.string().uuid().nullable().optional(),
   deliveryId: z.string().uuid().nullable().optional(),
   items: z.array(z.string()).default([]),
+  /** How a general day is paid; null for work orders and purchases. */
+  payType: z.enum(["HOURLY", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"]).nullable().optional(),
+  /** A day the person added without a check-in; management accepts or declines it. */
+  manual: z.boolean().default(false),
+  decision: z.enum(["ACCEPTED", "DECLINED"]).nullable().optional(),
+  /** The person changed the hours (or fixed amount) the system filled in. */
+  hoursChanged: z.boolean().default(false),
 });
 export type InvoiceLine = z.infer<typeof InvoiceLineSchema>;
 
@@ -173,8 +185,24 @@ const PermissionsSchema = z.object({
   reopen: z.boolean(),
   markPaid: z.boolean(),
   viewHistory: z.boolean(),
+  /** Management preparing the invoice for the person. */
+  onBehalf: z.boolean().default(false),
+  /** A paid invoice management may correct on the person's next one. */
+  correct: z.boolean().default(false),
 });
 export type InvoicePermissions = z.infer<typeof PermissionsSchema>;
+
+const CorrectionSchema = z.object({
+  id: z.string().uuid(),
+  role: z.enum(["CLEANER", "SUPERVISOR"]),
+  about: optStr,
+  amount: money,
+  reason: z.string(),
+  createdBy: optStr,
+  createdAt: z.string(),
+  /** The approved invoice that paid it; empty until then. */
+  invoiceNumber: optStr,
+});
 
 export const InvoiceSchema = z.object({
   id: z.string().uuid(),
@@ -201,6 +229,7 @@ export const InvoiceSchema = z.object({
   rejectedAt: optStr,
   paidAt: optStr,
   pendingPurchases: z.array(z.string()).default([]),
+  corrections: z.array(CorrectionSchema).default([]),
 });
 export type Invoice = z.infer<typeof InvoiceSchema>;
 
@@ -356,8 +385,18 @@ function useInvalidate() {
   return () => qc.invalidateQueries({ queryKey: keys.all });
 }
 
-export function useAddRate() {
+/** Rates and agreements are part of the site amounts and their change log too. */
+function useInvalidateRates() {
+  const qc = useQueryClient();
   const invalidate = useInvalidate();
+  return () => {
+    void qc.invalidateQueries({ queryKey: ["site-amounts"] });
+    return invalidate();
+  };
+}
+
+export function useAddRate() {
+  const invalidate = useInvalidateRates();
   return useMutation({
     mutationFn: async ({ siteId, input }: { siteId: string | null; input: RateInput }) => {
       await clientApi.post(siteId ? ENDPOINTS.invoices.siteRates(siteId) : ENDPOINTS.invoices.defaultRates, input);
@@ -367,7 +406,7 @@ export function useAddRate() {
 }
 
 export function useDeleteRate() {
-  const invalidate = useInvalidate();
+  const invalidate = useInvalidateRates();
   return useMutation({
     mutationFn: async (rateId: string) => {
       await clientApi.delete(ENDPOINTS.invoices.rate(rateId));
@@ -377,7 +416,7 @@ export function useDeleteRate() {
 }
 
 export function useAddAgreedHours() {
-  const invalidate = useInvalidate();
+  const invalidate = useInvalidateRates();
   return useMutation({
     mutationFn: async (input: AgreedHoursInput) => {
       const { siteId, ...body } = input;
@@ -388,7 +427,7 @@ export function useAddAgreedHours() {
 }
 
 export function useDeleteAgreedHours() {
-  const invalidate = useInvalidate();
+  const invalidate = useInvalidateRates();
   return useMutation({
     mutationFn: async (id: string) => {
       await clientApi.delete(ENDPOINTS.invoices.agreedHoursItem(id));
@@ -412,15 +451,16 @@ export type InvoiceAction = "refresh" | "submit" | "approve" | "reject" | "reope
 export function useInvoiceAction() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: async ({ id, action, comment }: { id: string; action: InvoiceAction; comment?: string }) => {
+    mutationFn: async ({ id, action, comment, expectedTotal }: { id: string; action: InvoiceAction; comment?: string; expectedTotal?: number | null }) => {
       if (action === "delete") {
         await clientApi.delete(ENDPOINTS.invoices.byId(id));
         return;
       }
-      const body = action === "approve" ? { comment } : action === "reject" || action === "reopen" ? { reason: comment } : {};
+      const body = action === "approve" ? { comment, expectedTotal } : action === "reject" || action === "reopen" ? { reason: comment } : {};
       await clientApi.post(ENDPOINTS.invoices.action(id, action), body);
     },
-    onSuccess: invalidate,
+    // Also after an error: an approval is refused when the invoice moved, and the new numbers must be shown.
+    onSettled: invalidate,
   });
 }
 
@@ -464,6 +504,94 @@ export function useEditInvoiceLine() {
   });
 }
 
+const DayOptionSchema = z.object({
+  role: z.enum(["CLEANER", "SUPERVISOR"]),
+  siteId: z.string().uuid().nullable().optional(),
+  siteName: optStr,
+  workOrderId: z.string().uuid().nullable().optional(),
+  title: z.string(),
+  from: optStr,
+  to: optStr,
+});
+export type DayOption = z.infer<typeof DayOptionSchema>;
+
+/** Sites and work orders the person can add a day for. */
+export function useDayOptions(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...keys.one(id), "day-options"],
+    enabled,
+    queryFn: async () => z.array(DayOptionSchema).parse((await clientApi.get(ENDPOINTS.invoices.dayOptions(id))).data),
+  });
+}
+
+export interface AddDayInput {
+  role: PartRole;
+  siteId?: string | null;
+  workOrderId?: string | null;
+  date: string;
+  minutes: number;
+  note?: string;
+}
+
+export function useAddInvoiceDay() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, input }: { id: string; input: AddDayInput }) => {
+      await clientApi.post(ENDPOINTS.invoices.days(id), input);
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useRemoveInvoiceDay() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, lineId }: { id: string; lineId: string }) => {
+      await clientApi.delete(ENDPOINTS.invoices.line(id, lineId));
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** Management accepts or declines a day added without a check-in. */
+export function useDecideInvoiceDay() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, lineId, accept }: { id: string; lineId: string; accept: boolean }) => {
+      await clientApi.post(ENDPOINTS.invoices.decision(id, lineId), { accept });
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** `lineId` is the line it is about, or null with the `role` of the part. Negative amounts are taken off. */
+export interface CorrectionInput {
+  lineId: string | null;
+  role: PartRole | null;
+  amount: number;
+  reason: string;
+}
+
+export function useAddCorrection() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, input }: { id: string; input: CorrectionInput }) => {
+      await clientApi.post(ENDPOINTS.invoices.corrections(id), input);
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useRemoveCorrection() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, correctionId }: { id: string; correctionId: string }) => {
+      await clientApi.delete(ENDPOINTS.invoices.correction(id, correctionId));
+    },
+    onSuccess: invalidate,
+  });
+}
+
 /** Several line edits in one request (e.g. management changing a site's rate on every day). */
 export function useEditInvoiceLines() {
   const invalidate = useInvalidate();
@@ -485,6 +613,17 @@ export function useSaveInvoiceNotes() {
   });
 }
 
+/** What a manager should look at before approving: hours the person changed, and days without a check-in inside flat pay. */
+export function approvalWarnings(inv: Invoice): string[] {
+  if (!inv.can.managerEdit) return [];
+  const out: string[] = [];
+  const changed = inv.lines.filter((l) => l.hoursChanged).length;
+  if (changed > 0) out.push(`${changed} line(s) have hours or amounts that differ from what the system filled in. They are highlighted.`);
+  const absent = inv.lines.filter((l) => l.payType && !["HOURLY", "DAILY"].includes(l.payType) && !l.manual && !l.actualMinutes).length;
+  if (absent > 0) out.push(`${absent} planned day(s) with no check-in are paid because the pay is a flat weekly, monthly or yearly amount.`);
+  return out;
+}
+
 export function formatMoney(v: number | null | undefined): string {
   if (v == null || Number.isNaN(v)) return "—";
   return v.toLocaleString("en-AU", { style: "currency", currency: "AUD" });
@@ -502,6 +641,7 @@ export const SECTION_LABELS: Record<InvoiceSection, string> = {
   SUPERVISION_COVER: "Supervision covers",
   SUPERVISION_WO: "Work order supervision",
   HAND_CARRY: "Hand-carry purchases",
+  ADJUSTMENT: "Corrections to earlier invoices",
 };
 
 export const STATUS_LABELS: Record<InvoiceStatus, string> = {
@@ -534,4 +674,5 @@ export const ACTION_LABELS: Record<string, string> = {
   REJECTED: "Returned for changes",
   REOPENED: "Approved invoice reopened",
   PAID: "Marked paid",
+  CORRECTED: "Correction",
 };

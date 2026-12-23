@@ -23,7 +23,7 @@ import { assignmentTypeColor, assignmentTypeLabel } from "@/features/tasks/lib/t
 import type { TaskOccurrence } from "@/features/tasks/schemas/task.schema";
 import { cn } from "@/lib/utils/cn";
 import { getErrorMessage } from "@/features/users/hooks/useCreateUser";
-import { MAX_PHOTOS_PER_STAGE, fitToStageLimit, preparePhotos } from "@/features/tasks/lib/photoLimits";
+import { MAX_PHOTOS_PER_STAGE, fitToStageLimit, photosPerTask, preparePhotos } from "@/features/tasks/lib/photoLimits";
 import { InspectionActions } from "@/features/inspections/components/InspectionActions";
 
 /** Stable selection key: redos are keyed by their redoId, regular tasks by taskId. */
@@ -261,7 +261,7 @@ export function TaskListView({
     if (!fileList || fileList.length === 0 || draftRefs.length === 0) return;
     // Upload immediately so the shots persist server-side and reappear when the box reopens.
     const files = Array.from(fileList);
-    const current = drafts.filter((p) => (p.type ?? "AFTER") === stage).length;
+    const current = photosPerTask(drafts.filter((p) => (p.type ?? "AFTER") === stage));
     const { accepted, notice } = fitToStageLimit(current, files, stage === "BEFORE" ? "before" : "after");
     setPhotoNotice(notice);
     if (accepted.length === 0) return;
@@ -592,7 +592,8 @@ export function TaskListView({
             {(["BEFORE", "AFTER"] as const).map((stage) => {
               const isBefore = stage === "BEFORE";
               const stageDrafts = drafts.filter((p) => (p.type ?? "AFTER") === stage);
-              const stageFull = stageDrafts.length >= MAX_PHOTOS_PER_STAGE;
+              const stageCount = photosPerTask(stageDrafts);
+              const stageFull = stageCount >= MAX_PHOTOS_PER_STAGE;
               const cameraRef = isBefore ? beforeCameraInputRef : afterCameraInputRef;
               const galleryRef = isBefore ? beforeGalleryInputRef : afterGalleryInputRef;
               return (
@@ -605,7 +606,7 @@ export function TaskListView({
                       <span className="text-[10px] text-grey-400">Saving…</span>
                     )}
                     <span className={cn("ml-auto text-xs font-medium", stageFull ? "text-primary" : "text-grey-400")}>
-                      {stageDrafts.length}/{MAX_PHOTOS_PER_STAGE}
+                      {stageCount}/{MAX_PHOTOS_PER_STAGE}
                     </span>
                   </div>
                   <div className="flex gap-2">

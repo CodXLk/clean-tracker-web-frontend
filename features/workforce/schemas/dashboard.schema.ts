@@ -11,7 +11,10 @@ export const AdminDashboardSchema = z.object({
   totals: z.object({
     cleaners: z.number(),
     supervisors: z.number(),
+    /** Active sites: running general sites plus work order sites that aren't completed yet. */
     sites: z.number(),
+    generalSites: z.number().optional(),
+    workOrderSites: z.number().optional(),
   }),
   today: z.object({
     total: z.number(),

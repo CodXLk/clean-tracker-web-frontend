@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { ChangeLog } from "@/features/site-amounts/components/ChangeLog";
+import { SiteAmountsPanel, SitesMissingAmounts } from "@/features/site-amounts/components/SiteAmountsPanel";
 import { useSites } from "@/features/user-management/hooks/useSites";
+import { isWorkOrderOnlySite } from "@/features/user-management/schemas/site.schema";
 import { useCleaners } from "@/features/cleaners/hooks/useCleaners";
 import { getErrorMessage } from "@/features/users/hooks/useCreateUser";
 import { SiteFilterSelect } from "@/components/admin/SiteFilterSelect";
@@ -20,11 +23,9 @@ import {
   useRates,
   type AgreedHours,
   type Rate,
-  type RateInput,
   type RateType,
   type Weekday,
 } from "@/features/invoices/hooks/useInvoices";
-import { cn } from "@/lib/utils/cn";
 
 const input = "h-9 rounded-lg border border-grey-300 bg-white px-2.5 text-sm text-on-surface";
 const PER_VISIT_HINT =
@@ -69,17 +70,16 @@ function rateText(type: RateType | null | undefined, hourly?: number | null, per
   return type === "PER_VISIT" ? `${formatMoney(perVisit)}/visit` : `${formatMoney(hourly)}/h`;
 }
 
-/** Effective-dated cleaning and supervision rates for a site (or the company default), plus per-person agreements. */
+/** A site's client, cleaning and supervisor amounts (the same ones as on the site form), plus per-person agreements. */
 export function RatesPanel() {
   const { data: sites = [], isLoading: sitesLoading } = useSites();
   const [siteId, setSiteId] = useState<string>("");
   const scope = siteId || null;
-  const rates = useRates(scope);
-  const all = rates.data ?? [];
+  const defaults = useRates(null, !scope);
   const siteOptions = useMemo(
     () => [
       { id: "", name: "Company default supervision rate" },
-      ...[...sites].sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ id: s.id, name: s.name })),
+      ...sites.filter((s) => !isWorkOrderOnlySite(s)).sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ id: s.id, name: s.name })),
     ],
     [sites],
   );
@@ -87,41 +87,39 @@ export function RatesPanel() {
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-2xl bg-white p-4 shadow-sm">
-        <p className="mb-1 text-xs font-medium text-grey-600">Rates for</p>
+        <p className="mb-1 text-xs font-medium text-grey-600">Amounts for</p>
         <SiteFilterSelect
           variant="field"
           sites={siteOptions}
           value={siteId}
           onChange={setSiteId}
           loading={sitesLoading}
-          ariaLabel="Rates for"
+          ariaLabel="Amounts for"
           placeholder="Search a site…"
           searchPlaceholder="Search sites by name…"
           className="sm:max-w-sm"
         />
         {!scope && (
           <p className="mt-2 max-w-2xl text-xs text-grey-500">
-            The company default supervision rate is a fallback. Supervision hours at a site use that site&apos;s own
-            supervision rate; if the site has none (for example a one-off work order site), this default rate is used
-            instead. Choose a site above to set its cleaning and supervision rates.
+            The company default supervision rate is a fallback for sites without a supervisor amount of their own. Choose a
+            site above to set its client, cleaning and supervisor amounts. They are the same amounts as on the site&apos;s
+            own form.
           </p>
         )}
       </div>
 
-      <div className={cn("grid grid-cols-1 gap-4", scope && "xl:grid-cols-2")}>
-        {scope && (
-          <CleaningRatesBox
-            key={`c-${scope}`}
-            siteId={scope}
-            rates={all.filter((r) => r.cleaningHourlyRate != null || r.cleaningPerVisitAmount != null)}
+      {scope ? (
+        <section className="rounded-2xl bg-white p-4 shadow-sm">
+          <SiteAmountsPanel key={scope} siteId={scope} />
+        </section>
+      ) : (
+        <>
+          <SitesMissingAmounts onSelect={setSiteId} />
+          <SupervisionRateBox
+            rates={(defaults.data ?? []).filter((r) => r.supervisionHourlyRate != null || r.supervisionPerVisitAmount != null)}
           />
-        )}
-        <SupervisionRateBox
-          key={`s-${scope ?? "default"}`}
-          siteId={scope}
-          rates={all.filter((r) => r.supervisionHourlyRate != null || r.supervisionPerVisitAmount != null)}
-        />
-      </div>
+        </>
+      )}
 
       {scope && <PersonAgreementsSection key={`a-${scope}`} siteId={scope} />}
     </div>
@@ -170,154 +168,8 @@ function WeekdayHoursInput({ value, onChange, label }: { value: DayHours; onChan
   );
 }
 
-function CleaningRatesBox({ siteId, rates }: { siteId: string; rates: Rate[] }) {
-  const addRate = useAddRate();
-  const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    effectiveFrom: todayISODate(),
-    cleaningRateType: "HOURLY" as RateType,
-    cleaningHourlyRate: "",
-    cleaningPerVisitAmount: "",
-    agreedHours: "",
-    weekendMultiplier: "1",
-    publicHolidayMultiplier: "1",
-    byDay: {} as DayHours,
-  });
-  const perVisit = form.cleaningRateType === "PER_VISIT";
-
-  async function save() {
-    setError(null);
-    if (!form.effectiveFrom) {
-      setError("Choose the date the rate applies from.");
-      return;
-    }
-    const rate = num(perVisit ? form.cleaningPerVisitAmount : form.cleaningHourlyRate);
-    if (rate == null || rate < 0) {
-      setError("Enter the cleaning rate.");
-      return;
-    }
-    const byDay = perVisit ? {} : dayMinutes(form.byDay);
-    const agreed = perVisit ? null : num(form.agreedHours);
-    if (byDay == null || (agreed != null && (agreed < 0 || agreed > 24))) {
-      setError("Agreed hours must be between 0 and 24.");
-      return;
-    }
-    const body: RateInput = {
-      effectiveFrom: form.effectiveFrom,
-      cleaningRateType: form.cleaningRateType,
-      cleaningHourlyRate: perVisit ? null : rate,
-      cleaningPerVisitAmount: perVisit ? rate : null,
-      agreedMinutesPerDay: agreed == null ? null : Math.round(agreed * 60),
-      agreedMinutesByDay: byDay,
-      weekendMultiplier: num(form.weekendMultiplier),
-      publicHolidayMultiplier: num(form.publicHolidayMultiplier),
-    };
-    try {
-      await addRate.mutateAsync({ siteId, input: body });
-    } catch (e) {
-      setError(getErrorMessage(e));
-    }
-  }
-
-  return (
-    <section className="rounded-2xl bg-white p-4 shadow-sm">
-      <h3 className="mb-1 text-sm font-semibold text-on-surface">Cleaning</h3>
-      <p className="mb-3 text-xs text-grey-500">General and cover cleaning at this site.</p>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-xs text-grey-600">
-          Effective from
-          <DateInput className={input} value={form.effectiveFrom}
-            onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-grey-600">
-          Rate type
-          <RateTypeSelect value={form.cleaningRateType}
-            onChange={(v) => setForm({ ...form, cleaningRateType: (v || "HOURLY") as RateType })} />
-        </label>
-        {perVisit ? (
-          <label className="flex flex-col gap-1 text-xs text-grey-600">
-            Per visit ($)
-            <input type="number" min={0} step="0.01" className={input} value={form.cleaningPerVisitAmount}
-              onChange={(e) => setForm({ ...form, cleaningPerVisitAmount: e.target.value })} />
-          </label>
-        ) : (
-          <>
-            <label className="flex flex-col gap-1 text-xs text-grey-600">
-              Hourly rate ($)
-              <input type="number" min={0} step="0.01" className={input} value={form.cleaningHourlyRate}
-                onChange={(e) => setForm({ ...form, cleaningHourlyRate: e.target.value })} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-grey-600">
-              Agreed hours / cleaner / day
-              <input type="number" min={0} max={24} step="0.25" className={input} value={form.agreedHours}
-                onChange={(e) => setForm({ ...form, agreedHours: e.target.value })} />
-            </label>
-          </>
-        )}
-        <label className="flex flex-col gap-1 text-xs text-grey-600">
-          Weekend multiplier
-          <input type="number" min={0.1} max={10} step="0.05" className={input} value={form.weekendMultiplier}
-            onChange={(e) => setForm({ ...form, weekendMultiplier: e.target.value })} />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-grey-600">
-          Public holiday multiplier
-          <input type="number" min={0.1} max={10} step="0.05" className={input} value={form.publicHolidayMultiplier}
-            onChange={(e) => setForm({ ...form, publicHolidayMultiplier: e.target.value })} />
-        </label>
-      </div>
-      {perVisit ? (
-        <p className="mt-3 rounded-lg bg-grey-50 px-3 py-2 text-xs text-grey-600">{PER_VISIT_HINT}</p>
-      ) : (
-        <WeekdayHoursInput label="Agreed hours for particular weekdays (optional)" value={form.byDay}
-          onChange={(byDay) => setForm({ ...form, byDay })} />
-      )}
-      {error && <p className="mt-2 text-sm text-error">{error}</p>}
-      <button type="button" onClick={save} disabled={addRate.isPending}
-        className="mt-3 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-        {addRate.isPending ? "Saving…" : "Save cleaning rate"}
-      </button>
-
-      <div className="mt-4 overflow-x-auto border-t border-grey-100 pt-3">
-        <h4 className="mb-2 text-xs font-semibold uppercase text-grey-500">History</h4>
-        {rates.length === 0 ? (
-          <p className="text-sm text-grey-500">No cleaning rate yet.</p>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs text-grey-500">
-              <tr>
-                <th className="py-1">From</th>
-                <th className="py-1">Rate</th>
-                <th className="py-1">Agreed / day</th>
-                <th className="py-1">Weekend ×</th>
-                <th className="py-1">Holiday ×</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-grey-100">
-              {rates.map((r) => (
-                <tr key={r.id}>
-                  <td className="py-2">{formatDate(r.effectiveFrom)}</td>
-                  <td className="py-2">{rateText(r.cleaningRateType, r.cleaningHourlyRate, r.cleaningPerVisitAmount)}</td>
-                  <td className="py-2">
-                    {r.cleaningRateType === "PER_VISIT" ? "Per visit" : hoursText(r.agreedMinutesPerDay)}
-                    {r.cleaningRateType !== "PER_VISIT" && weekdaySummary(r.agreedMinutesByDay)}
-                  </td>
-                  <td className="py-2">{r.weekendMultiplier ?? 1}</td>
-                  <td className="py-2">{r.publicHolidayMultiplier ?? 1}</td>
-                  <td className="py-2 text-right">
-                    <DeleteRateButton id={r.id} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function SupervisionRateBox({ siteId, rates }: { siteId: string | null; rates: Rate[] }) {
+/** The company default supervision rate. */
+function SupervisionRateBox({ rates }: { rates: Rate[] }) {
   const addRate = useAddRate();
   const [error, setError] = useState<string | null>(null);
   const [effectiveFrom, setEffectiveFrom] = useState(() => todayISODate());
@@ -325,6 +177,7 @@ function SupervisionRateBox({ siteId, rates }: { siteId: string | null; rates: R
   const [rate, setRate] = useState("");
   const [agreedHours, setAgreedHours] = useState("");
   const [byDay, setByDay] = useState<DayHours>({});
+  const [reason, setReason] = useState("");
   const [weekend, setWeekend] = useState("1");
   const [holiday, setHoliday] = useState("1");
   const perVisit = rateType === "PER_VISIT";
@@ -348,7 +201,7 @@ function SupervisionRateBox({ siteId, rates }: { siteId: string | null; rates: R
     }
     try {
       await addRate.mutateAsync({
-        siteId,
+        siteId: null,
         input: {
           effectiveFrom,
           cleaningRateType: "HOURLY",
@@ -359,8 +212,10 @@ function SupervisionRateBox({ siteId, rates }: { siteId: string | null; rates: R
           supervisionAgreedMinutesByDay: days,
           supervisionWeekendMultiplier: num(weekend),
           supervisionPublicHolidayMultiplier: num(holiday),
+          reason: reason.trim() || undefined,
         },
       });
+      setReason("");
       setRate("");
       setAgreedHours("");
       setByDay({});
@@ -371,14 +226,8 @@ function SupervisionRateBox({ siteId, rates }: { siteId: string | null; rates: R
 
   return (
     <section className="rounded-2xl bg-white p-4 shadow-sm">
-      <h3 className="mb-1 text-sm font-semibold text-on-surface">
-        {siteId ? "Supervision" : "Company default supervision"}
-      </h3>
-      <p className="mb-3 text-xs text-grey-500">
-        {siteId
-          ? "Supervisors' hours at this site. Leave empty to use the company default supervision rate. Agreed hours are the default final hours on supervisors' invoices."
-          : "Used for supervision at any site that has no supervision rate of its own."}
-      </p>
+      <h3 className="mb-1 text-sm font-semibold text-on-surface">Company default supervision</h3>
+      <p className="mb-3 text-xs text-grey-500">Used for supervision at any site that has no supervisor amount of its own.</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs text-grey-600">
           Effective from
@@ -409,6 +258,7 @@ function SupervisionRateBox({ siteId, rates }: { siteId: string | null; rates: R
           <input type="number" min={0.1} max={10} step="0.05" className={input} value={holiday}
             onChange={(e) => setHoliday(e.target.value)} />
         </label>
+        <ReasonInput value={reason} onChange={setReason} />
       </div>
       {perVisit ? (
         <p className="mt-3 rounded-lg bg-grey-50 px-3 py-2 text-xs text-grey-600">{PER_VISIT_HINT}</p>
@@ -424,9 +274,7 @@ function SupervisionRateBox({ siteId, rates }: { siteId: string | null; rates: R
       <div className="mt-4 border-t border-grey-100 pt-3">
         <h4 className="mb-2 text-xs font-semibold uppercase text-grey-500">History</h4>
         {rates.length === 0 ? (
-          <p className="text-sm text-grey-500">
-            {siteId ? "No supervision rate yet — the company default applies." : "No default supervision rate yet."}
-          </p>
+          <p className="text-sm text-grey-500">No default supervision rate yet.</p>
         ) : (
           <ul className="divide-y divide-grey-100 text-sm">
             {rates.map((r) => (
@@ -444,7 +292,17 @@ function SupervisionRateBox({ siteId, rates }: { siteId: string | null; rates: R
           </ul>
         )}
       </div>
+      <ChangeLog siteId={null} />
     </section>
+  );
+}
+
+function ReasonInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-1 text-xs text-grey-600">
+      Reason (optional, for the change log)
+      <input className={input} value={value} maxLength={500} onChange={(e) => onChange(e.target.value)} />
+    </label>
   );
 }
 
@@ -462,7 +320,7 @@ function PersonAgreementsSection({ siteId }: { siteId: string }) {
   const supervisorOptions = useMemo(
     () =>
       people
-        .filter((p) => p.roles.includes("SUPERVISOR"))
+        .filter((p) => p.active && p.roles.includes("SUPERVISOR"))
         .map((p) => ({ id: p.userId, name: p.name || p.email || "Supervisor" }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     [people],
@@ -507,6 +365,7 @@ function AgreementBox({ siteId, role, title, options, loading, rows }: {
   const [rateType, setRateType] = useState<RateType | "">("");
   const [rate, setRate] = useState("");
   const [hours, setHours] = useState("");
+  const [reason, setReason] = useState("");
   const [byDay, setByDay] = useState<DayHours>({});
   const [error, setError] = useState<string | null>(null);
   const perVisit = rateType === "PER_VISIT";
@@ -548,7 +407,9 @@ function AgreementBox({ siteId, role, title, options, loading, rows }: {
         rateType: rateType || null,
         hourlyRate: rateType === "HOURLY" ? r : null,
         perVisitAmount: perVisit ? r : null,
+        reason: reason.trim() || undefined,
       });
+      setReason("");
       setHours("");
       setRate("");
       setByDay({});
@@ -610,6 +471,7 @@ function AgreementBox({ siteId, role, title, options, loading, rows }: {
               onChange={(e) => setHours(e.target.value)} className={input} />
           </label>
         )}
+        <ReasonInput value={reason} onChange={setReason} />
       </div>
       {perVisit ? (
         <p className="mt-3 rounded-lg bg-grey-50 px-3 py-2 text-xs text-grey-600">{PER_VISIT_HINT}</p>
