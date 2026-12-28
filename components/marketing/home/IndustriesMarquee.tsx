@@ -31,10 +31,10 @@ export function IndustriesMarquee() {
                             aria-hidden={copy === 1 || undefined}
                             className={copy === 1 ? "flex shrink-0 gap-4 pr-4 motion-reduce:hidden" : "flex shrink-0 gap-4 pr-4 motion-reduce:shrink motion-reduce:flex-wrap"}
                         >
-                            {INDUSTRIES.map(({ name, icon: Icon }) => (
+                            {INDUSTRIES.map(({ slug, name, icon: Icon }) => (
                                 <li key={name}>
                                     <Link
-                                        href="/industries"
+                                        href={`/industries#${slug}`}
                                         tabIndex={copy === 1 ? -1 : undefined}
                                         className="group flex items-center gap-3 rounded-full border border-line bg-surface-muted py-2 pr-6 pl-2 whitespace-nowrap transition-colors hover:border-brand-2 hover:bg-white"
                                     >

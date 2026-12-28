@@ -410,6 +410,11 @@ export function HoursReviewTable() {
                         {WORK_STATUS_LABELS[r.status]}
                         {r.coveredName && <span className="block text-[11px] text-grey-500">for {r.coveredName}</span>}
                         {r.coveredByName && <span className="block text-[11px] text-grey-500">by {r.coveredByName}</span>}
+                        {r.supportNote && (
+                          <span className="block text-[11px] font-medium text-violet-800" title={r.supportNote}>
+                            {r.supportHelper ? "Temporary support" : "Support day"}
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-grey-700">
                         {formatMinutes(r.workedMinutes)}
@@ -471,6 +476,7 @@ export function HoursReviewTable() {
                       <tr className="bg-grey-50">
                         <td colSpan={14} className="px-6 py-3">
                           <SessionBreakdown entry={r} />
+                          {r.supportNote && <p className="mt-2 whitespace-pre-line text-xs text-violet-900">{r.supportNote}</p>}
                           {r.supervisorNote && (
                             <p className="mt-2 text-xs text-grey-600">Review note: {r.supervisorNote}</p>
                           )}

@@ -9,7 +9,6 @@ import { ServicesShowcase } from "@/components/marketing/home/ServicesShowcase";
 import { EcoFriendly } from "@/components/marketing/home/EcoFriendly";
 import { ProcessSteps } from "@/components/marketing/home/ProcessSteps";
 import { IndustriesMarquee } from "@/components/marketing/home/IndustriesMarquee";
-import { BlogTeaser } from "@/components/marketing/home/BlogTeaser";
 import { HomeFaq } from "@/components/marketing/home/HomeFaq";
 import { ComplianceCta } from "@/components/marketing/home/ComplianceCta";
 import { BUSINESS } from "@/lib/constants/business";
@@ -82,7 +81,6 @@ export default function HomePage() {
                 <EcoFriendly />
                 <ProcessSteps />
                 <IndustriesMarquee />
-                <BlogTeaser />
                 <HomeFaq />
                 <ComplianceCta />
             </main>

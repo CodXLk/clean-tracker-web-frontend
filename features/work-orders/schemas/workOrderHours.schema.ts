@@ -13,6 +13,9 @@ export const WorkOrderHourEntrySchema = z.object({
   adminAmount: z.number().nullable().optional(),
   effectiveHours: z.number().nullable().optional(),
   effectiveAmount: z.number().nullable().optional(),
+  /** Came as support, not one of the order's own cleaners; and who asked and why. */
+  supportHelper: z.boolean().default(false),
+  supportNote: z.string().nullable().optional(),
 });
 export type WorkOrderHourEntry = z.infer<typeof WorkOrderHourEntrySchema>;
 

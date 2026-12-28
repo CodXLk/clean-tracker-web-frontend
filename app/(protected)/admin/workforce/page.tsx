@@ -19,6 +19,8 @@ import { CleanerManagement } from "@/features/cleaners/components/CleanerManagem
 import { StaffManagement } from "@/features/users/components/StaffManagement";
 import { RatingsTab } from "@/features/ratings/components/RatingsTab";
 import { LeaveManagementTab } from "@/features/leave/components/LeaveManagementTab";
+import { SupportManagementTab } from "@/features/support/components/SupportManagementTab";
+import { parseSupportDayRef } from "@/features/support/schemas/support.schema";
 import { ShiftRequestsTab } from "@/features/shifts/components/ShiftRequestsTab";
 import { DocumentReviewModal } from "@/features/users/components/DocumentReviewModal";
 import { useMe } from "@/features/auth/hooks/useMe";
@@ -31,7 +33,7 @@ import { cn } from "@/lib/utils/cn";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────────
 
-const MANAGER_TABS = ["Operations", "Work Orders", "Sites", "Cleaners", "Supervisors", "Ratings", "Leave", "Shift Requests", "Task Templates"] as const;
+const MANAGER_TABS = ["Operations", "Work Orders", "Sites", "Cleaners", "Supervisors", "Ratings", "Leave", "Support", "Shift Requests", "Task Templates"] as const;
 type Tab = (typeof MANAGER_TABS)[number];
 
 /** URL-friendly slug per tab, so the selection survives refreshes and can be linked. */
@@ -43,6 +45,7 @@ const TAB_SLUG: Record<Tab, string> = {
   Supervisors: "supervisors",
   Ratings: "ratings",
   Leave: "leave",
+  Support: "support",
   "Shift Requests": "shift-requests",
   "Task Templates": "templates",
 };
@@ -54,6 +57,7 @@ const SLUG_TAB: Record<string, Tab> = {
   supervisors: "Supervisors",
   ratings: "Ratings",
   leave: "Leave",
+  support: "Support",
   "shift-requests": "Shift Requests",
   templates: "Task Templates",
 };
@@ -83,6 +87,8 @@ function WorkforceContent() {
   function setTab(next: Tab) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("tab", TAB_SLUG[next]);
+    params.delete("request");
+    params.delete("day");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   }
 
@@ -258,6 +264,14 @@ function WorkforceContent() {
     setLoadedDraft(null);
   }
 
+  // Notification deep-links: ?tab=support&request=<id> points at a request, &day=<ref> opens a day to approve.
+  const supportDay = parseSupportDayRef(searchParams.get("day"));
+  function closeSupportDay() {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("day");
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }
+
   // Notification deep-link: ?docUser=<userId> opens that person's compliance documents to verify.
   const docUserId = searchParams.get("docUser");
   function closeDocReview() {
@@ -366,6 +380,14 @@ function WorkforceContent() {
           {tab === "Supervisors" && <StaffManagement role="SUPERVISOR" noun="supervisor" />}
           {tab === "Ratings" && <RatingsTab />}
           {tab === "Leave" && <LeaveManagementTab />}
+          {tab === "Support" && (
+            <SupportManagementTab
+              canApprove={!isSupervisor}
+              highlightId={searchParams.get("request")}
+              openDay={supportDay}
+              onDayClosed={closeSupportDay}
+            />
+          )}
           {tab === "Shift Requests" && <ShiftRequestsTab />}
           {tab === "Task Templates" && <TaskTemplatesTab />}
         </div>

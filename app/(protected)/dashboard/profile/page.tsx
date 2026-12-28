@@ -15,6 +15,7 @@ import {
   Star,
   CalendarCheck,
   CalendarClock,
+  Handshake,
   ShieldCheck,
   UserX,
 } from "lucide-react";
@@ -272,6 +273,19 @@ export default function ProfilePage() {
                   </button>
                 )}
 
+                {hasShifts && (
+                  <button
+                    onClick={() => router.push("/dashboard/support")}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-grey-50"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Handshake size={18} className="text-grey-700" />
+                      <span className="text-sm font-medium text-on-surface">My support</span>
+                    </div>
+                    <ChevronRight size={16} className="text-grey-500" />
+                  </button>
+                )}
+
                 {canSwitchRole && (
                   <button
                     onClick={() => router.push("/select-role")}
@@ -452,6 +466,19 @@ export default function ProfilePage() {
                   <div className="flex items-center gap-3">
                     <CalendarClock size={18} className="text-grey-700" />
                     <span className="text-sm font-medium text-on-surface">My leave</span>
+                  </div>
+                  <ChevronRight size={16} className="text-grey-500" />
+                </button>
+              )}
+
+              {hasShifts && (
+                <button
+                  onClick={() => router.push("/dashboard/support")}
+                  className="flex w-full items-center justify-between rounded-2xl bg-white px-4 py-3 shadow-sm text-left transition-shadow hover:shadow-md"
+                >
+                  <div className="flex items-center gap-3">
+                    <Handshake size={18} className="text-grey-700" />
+                    <span className="text-sm font-medium text-on-surface">My support</span>
                   </div>
                   <ChevronRight size={16} className="text-grey-500" />
                 </button>

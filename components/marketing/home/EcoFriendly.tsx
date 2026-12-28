@@ -56,7 +56,8 @@ export function EcoFriendly() {
                         program around lower-impact products and methods — without compromising on hygiene.
                     </p>
                     <p className="rounded-2xl border border-emerald-700/15 bg-white/70 p-4 text-sm text-body-2 backdrop-blur">
-                        <strong className="font-semibold text-ink">Hygiene comes first:</strong> where infection control
+                        <strong className="font-semibold text-ink">Hygiene comes first:</strong>{" "}
+                        where infection control
                         requires it, we use hospital-grade disinfectants included on the Australian Register of
                         Therapeutic Goods (ARTG), applied only where they&rsquo;re needed.
                     </p>
@@ -74,19 +75,21 @@ export function EcoFriendly() {
                     </div>
                 </div>
 
-                <ul className="grid gap-5 sm:grid-cols-2">
+                <ul className="grid gap-4 sm:grid-cols-2 sm:gap-5">
                     {PRODUCT_FEATURES.map(({ icon: Icon, title, description }, i) => (
                         <li key={title} data-reveal style={revealDelay((i % 2) * 120 + Math.floor(i / 2) * 80)}>
-                            <div className="group relative h-full overflow-hidden rounded-2xl border border-white bg-white/80 p-7 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur transition-[box-shadow,translate] duration-500 hover:-translate-y-1.5 hover:shadow-[0_28px_50px_-28px_rgba(4,120,87,0.45)]">
+                            <div className="group relative flex h-full gap-4 overflow-hidden rounded-2xl border border-white bg-white/80 p-5 sm:block sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur transition-[box-shadow,translate] duration-500 hover:-translate-y-1.5 hover:shadow-[0_28px_50px_-28px_rgba(4,120,87,0.45)]">
                                 <div
                                     aria-hidden="true"
                                     className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-emerald-500 to-brand-2 transition-transform duration-500 group-hover:scale-x-100"
                                 />
-                                <span className="flex size-12 items-center justify-center rounded-xl bg-emerald-600/10 text-emerald-700 transition-all duration-500 group-hover:rotate-6 group-hover:bg-emerald-600 group-hover:text-white">
+                                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600/10 text-emerald-700 transition-all duration-500 group-hover:rotate-6 group-hover:bg-emerald-600 group-hover:text-white">
                                     <Icon size={22} aria-hidden="true" />
                                 </span>
-                                <h3 className="mt-5 text-lg font-semibold text-ink">{title}</h3>
-                                <p className="mt-2 text-sm leading-relaxed text-body-2">{description}</p>
+                                <div>
+                                    <h3 className="text-lg font-semibold text-ink sm:mt-5">{title}</h3>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-body-2 sm:mt-2">{description}</p>
+                                </div>
                             </div>
                         </li>
                     ))}

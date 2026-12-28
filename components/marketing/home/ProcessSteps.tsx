@@ -51,15 +51,18 @@ export function ProcessSteps() {
                         <div data-reveal="line" className="h-full w-full bg-gradient-to-r from-brand-2 to-brand-2-dark" />
                     </div>
 
-                    <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                    <ol className="grid gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
                         {STEPS.map(({ icon: Icon, title, description }, i) => (
-                            <li key={title} className="relative flex flex-col items-start lg:items-center lg:text-center" data-reveal style={revealDelay(200 + i * 180)}>
-                                <span className="relative z-10 flex size-14 items-center justify-center rounded-full border-4 border-surface-muted bg-brand-2 text-white shadow-[0_10px_30px_-10px_rgba(240,133,25,0.8)]">
+                            <li key={title} className="relative flex items-start gap-4 sm:flex-col sm:gap-0 lg:items-center lg:text-center" data-reveal style={revealDelay(200 + i * 180)}>
+                                {i < STEPS.length - 1 && (
+                                    <span aria-hidden="true" className="absolute top-14 -bottom-5 left-[27px] w-0.5 bg-brand-2/30 sm:hidden" />
+                                )}
+                                <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-full border-4 border-surface-muted bg-brand-2 text-white shadow-[0_10px_30px_-10px_rgba(240,133,25,0.8)]">
                                     <Icon size={22} aria-hidden="true" />
                                 </span>
-                                <div className="group mt-6 w-full flex-1 rounded-2xl border border-line bg-white p-6 transition-[box-shadow,translate] duration-500 hover:-translate-y-1 hover:shadow-xl">
+                                <div className="group w-full flex-1 rounded-2xl border border-line bg-white p-5 sm:mt-6 sm:p-6 transition-[box-shadow,translate] duration-500 hover:-translate-y-1 hover:shadow-xl">
                                     <p className="text-xs font-semibold tracking-[0.2em] text-brand-2">STEP {String(i + 1).padStart(2, "0")}</p>
-                                    <h3 className="mt-2 text-xl font-semibold text-ink">{title}</h3>
+                                    <h3 className="mt-2 text-lg font-semibold text-ink sm:text-xl">{title}</h3>
                                     <p className="mt-2 text-sm leading-relaxed text-body-2">{description}</p>
                                 </div>
                             </li>

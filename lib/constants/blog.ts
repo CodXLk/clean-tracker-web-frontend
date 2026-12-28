@@ -32,8 +32,8 @@ export const BLOG_POSTS: BlogPost[] = [
             "What hospital-grade disinfection actually involves, how it is regulated in Australia, and why the cleaning process matters as much as the product for healthcare and aged care facilities.",
         category: "Compliance",
         publishedAt: "2025-10-16",
-        photo: "/images/marketing/home/blog-infection-control.jpg",
-        relatedServiceSlug: "hospital-grade-disinfecting",
+        photo: "/images/marketing/home/blog-infection-control-disinfecting.jpg",
+        relatedServiceSlug: "deep-cleaning",
         keyTakeaways: [
             "In Australia, hospital-grade disinfectants are regulated by the TGA and must be included on the ARTG.",
             "Disinfectants only work on surfaces that have been cleaned first — dirt and organic matter reduce their effectiveness.",
@@ -98,7 +98,7 @@ export const BLOG_POSTS: BlogPost[] = [
             {
                 heading: "How Primeway approaches hospital-grade disinfecting",
                 paragraphs: [
-                    "Our hospital-grade disinfecting service is built around the process described above: a detergent clean first, ARTG-included disinfectants applied at the correct dilution and contact time, colour-coded microfibre equipment, and police-checked staff trained in safe chemical handling. Supervisors use digital inspections to verify the work and flag anything that needs attention.",
+                    "Hospital-grade disinfecting is available as part of our deep cleaning service. It is built around the process described above: a detergent clean first, ARTG-included disinfectants applied at the correct dilution and contact time, colour-coded microfibre equipment, and police-checked staff trained in safe chemical handling. Supervisors use digital inspections to verify the work and flag anything that needs attention.",
                     "If you manage a medical centre, aged care facility, childcare centre or laboratory and want to review your current cleaning program, our team can walk through your site and recommend a schedule that suits your risk profile.",
                 ],
             },
@@ -279,7 +279,7 @@ export const BLOG_POSTS: BlogPost[] = [
             "What WHS-compliant window cleaning involves for multi-storey commercial buildings — from water-fed poles and EWPs to rope access, anchor points and shared duties.",
         category: "Compliance",
         publishedAt: "2025-09-28",
-        photo: "/images/marketing/home/blog-window-cleaning-whs.jpg",
+        photo: "/images/marketing/home/blog-window-cleaning-glass-door.webp",
         relatedServiceSlug: "commercial-window-cleaning",
         keyTakeaways: [
             "Working at height is one of the highest-risk activities in commercial cleaning.",

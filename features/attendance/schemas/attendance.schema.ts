@@ -60,6 +60,17 @@ export const CleanerSiteSchema = z.object({
     .optional(),
   generalCheckInAllowed: z.boolean().optional().default(true),
   generalMember: z.boolean().optional().default(true),
+  /** Set when the cleaner is only here temporarily, helping a colleague. */
+  support: z
+    .object({
+      requestId: z.string().uuid(),
+      requesterName: z.string().nullable().optional(),
+      startDate: z.string(),
+      endDate: z.string(),
+      poId: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
   workOrders: z
     .array(
       z.object({

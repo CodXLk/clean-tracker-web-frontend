@@ -1195,14 +1195,22 @@ reference only until nothing depends on them.
 | `PageHero` | `PageHero.tsx` | `eyebrow?`, `title`, `description?`, `breadcrumbs` | Shared H1 header for every inner page |
 | `Breadcrumbs` | `Breadcrumbs.tsx` | `items: Crumb[]` | Visible trail + matching `BreadcrumbList` JSON-LD |
 | `JsonLd` | `JsonLd.tsx` | `data` | Structured data `<script>` — only ever real, verifiable content |
-| `ServicesGrid` | `ServicesGrid.tsx` | `heading?` | The 5-service card grid, shared by Home and `/services` |
+| `ServicesGrid` | `ServicesGrid.tsx` | none | Photo + content cards for every service on `/services`. `LAYOUTS` picks each card's span and frame so the photo's own shape is respected |
 | `ContactForm` | `ContactForm.tsx` | none | React Hook Form + Zod (`features/contact/schemas/contact.schema.ts`), posts to `/api/contact`, which forwards to the backend `POST /api/v1/public/quote-requests` → emailed to `QUOTE_RECIPIENT_EMAIL` |
 | `FaqAccordion` | `FaqAccordion.tsx` | `items: FaqItem[]` | Native `<details>`/`<summary>` accordion |
-| Home sections | `home/Hero.tsx`, `home/TrustStats.tsx`, `home/WhyChooseUs.tsx`, `home/ServicesShowcase.tsx` (+ `ShowcaseSlider.tsx`), `home/EcoFriendly.tsx`, `home/ProcessSteps.tsx`, `home/IndustriesMarquee.tsx`, `home/BlogTeaser.tsx`, `home/HomeFaq.tsx`, `home/ComplianceCta.tsx` | none | Home sections (`ProcessSteps`/`ComplianceCta` are reused on inner pages). `ServicesShowcase` is a looping right-to-left card slider fed by every image in `public/images/marketing/home/slideshow/` (file-name order; card title from the file name; a name matching a service's slug or display name — `&` counts as "and" — links to that service and shows its description). With an empty folder it falls back to the service photos |
+| Home sections | `home/Hero.tsx`, `home/TrustStats.tsx`, `home/WhyChooseUs.tsx`, `home/ServicesShowcase.tsx` (+ `ShowcaseSlider.tsx`), `home/EcoFriendly.tsx`, `home/ProcessSteps.tsx`, `home/IndustriesMarquee.tsx`, `home/HomeFaq.tsx`, `home/ComplianceCta.tsx` | none | Home sections (`ProcessSteps`/`ComplianceCta` are reused on inner pages). `ComplianceCta` shows the team photo (`home/Our-Uniformed-Cleaning-Team.jpg`) beside the copy, never behind it, because the people fill the frame; do not mirror it, the uniforms carry the logo. Articles live on `/blog` only. `ServicesShowcase` is a looping right-to-left card slider fed by `lib/marketing/service-photos.ts`, which reads every image in `public/images/marketing/home/slideshow/`; `/services` and `/services/[slug]` use the same photos, so replacing a file updates all three. After swapping a photo check that service's `photoShape` and `photoFocus` in `marketing-services.ts` (file-name order; card title from the file name; a name matching a service's slug or display name — `&` counts as "and" — links to that service and shows its description). With an empty folder it falls back to the service photos |
 
 Data lives in `lib/constants/`: `business.ts` (real facts only), `marketing-services.ts` (the
 services), `industries.ts`, `projects.ts` (illustrative case studies, no invented client names),
 `blog.ts` (full article bodies, key takeaways and the related service per post), `faq.ts`.
+
+**Page photos**
+
+- Each page owns its own copies, so replacing one never changes another page: `home/slideshow/` (slider + services),
+  `industries/`, `about/`, and `home/blog-*` for articles. Export web-sized copies (about 2000px wide, WebP).
+- `/industries` looks for a file named after the industry slug (`education.jpg`) and falls back to `<slug>-temp.webp`,
+  a stand-in from Primeway's own shoot, until a sector-specific photo is added.
+- `/about` shows only Primeway's real team. Never use stock portraits with job titles.
 
 **Landing page conventions**
 

@@ -7,6 +7,7 @@ import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SiteFilterSelect } from "@/components/admin/SiteFilterSelect";
 import { useCleaners } from "@/features/cleaners/hooks/useCleaners";
+import { TemporaryBadge, supportDates } from "@/features/support/components/supportUi";
 import { useUsers } from "@/features/users/hooks/useUsers";
 import { useSites } from "@/features/user-management/hooks/useSites";
 import { useOccurrences } from "@/features/workforce/hooks/useAssignments";
@@ -136,6 +137,8 @@ export interface SiteMeta {
   siteName: string;
   hex: string;
   isWorkOrder: boolean;
+  /** Set when the person is only here temporarily: the dates and who they are helping. */
+  support?: string;
 }
 
 /** Per-cell rollup for a (site, date): cleaning completion + whether a complaint was raised. */
@@ -268,13 +271,16 @@ export function PersonScheduleTab({ audience, initialPersonId }: PersonScheduleT
   const personDays = useMemo(() => {
     const map = new Map<
       string,
-      { siteName: string; workOrder: boolean; days: Map<string, { status: SiteDayStatus; total: number; completed: number; note?: string }> }
+      { siteName: string; workOrder: boolean; support?: string; days: Map<string, { status: SiteDayStatus; total: number; completed: number; note?: string }> }
     >();
     if (!effectivePersonId) return map;
     for (const d of siteDaysQuery.data ?? []) {
       const me = (isCleaner ? d.cleaners : d.supervisors).find((p) => p.id === effectivePersonId);
       if (!me) continue;
-      const entry = map.get(d.siteId) ?? { siteName: d.siteName, workOrder: d.workOrderSite, days: new Map() };
+      const entry = map.get(d.siteId) ?? { siteName: d.siteName, workOrder: d.workOrderSite, support: undefined as string | undefined, days: new Map() };
+      if (me.support) {
+        entry.support ??= `${supportDates(me.support.from, me.support.to)}${me.support.requesterName ? `, helping ${me.support.requesterName}` : ""}`;
+      }
       entry.days.set(d.date, {
         status: isCleaner ? cleanerDayStatus(me, d) : supervisorDayStatus(me),
         total: d.totalTasks,
@@ -337,7 +343,9 @@ export function PersonScheduleTab({ audience, initialPersonId }: PersonScheduleT
       const hex = info.isWorkOrder
         ? WORKORDER_HEXES[workOrderIdx++ % WORKORDER_HEXES.length]!
         : GENERAL_HEXES[generalIdx++ % GENERAL_HEXES.length]!;
-      metas.set(siteId, { siteId, siteName: info.siteName, hex, isWorkOrder: info.isWorkOrder });
+      metas.set(siteId, {
+        siteId, siteName: info.siteName, hex, isWorkOrder: info.isWorkOrder, support: personDays.get(siteId)?.support,
+      });
     }
     return metas;
   }, [personOccurrences, workOrderSiteIds, personDays]);
@@ -664,6 +672,12 @@ export function PersonScheduleTab({ audience, initialPersonId }: PersonScheduleT
                   Work order
                 </span>
               )}
+              {s.support && (
+                <>
+                  <TemporaryBadge />
+                  <span className="text-grey-600">{s.support}</span>
+                </>
+              )}
             </span>
           ))}
         </div>
@@ -851,8 +865,9 @@ export function ScheduleTable({
                 style={{ backgroundColor: s.hex }}
                 aria-hidden="true"
               />
-              <span className="min-w-0 flex-1 truncate text-sm text-on-surface" title={s.siteName}>
-                {s.siteName}
+              <span className="min-w-0 flex-1" title={s.siteName}>
+                <span className="block truncate text-sm text-on-surface">{s.siteName}</span>
+                {s.support && <TemporaryBadge title={s.support} className="mt-0.5 inline-block" />}
               </span>
               {s.isWorkOrder && (
                 <Briefcase size={13} className="shrink-0 text-[#C2410C]" aria-hidden="true" />

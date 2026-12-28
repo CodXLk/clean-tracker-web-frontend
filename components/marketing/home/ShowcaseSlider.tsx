@@ -11,6 +11,8 @@ export interface ShowcaseCard {
     title: string;
     description?: string;
     href: string;
+    /** CSS object-position that keeps the subject in frame. */
+    focus?: string;
 }
 
 const INTERVAL_MS = 4000;
@@ -35,6 +37,7 @@ export function ShowcaseSlider({ cards }: { cards: ShowcaseCard[] }) {
     const [step, setStep] = useState(0);
     const [userPlaying, setUserPlaying] = useState<boolean | null>(null);
     const [hovered, setHovered] = useState(false);
+    const [nearView, setNearView] = useState(false);
     const trackRef = useRef<HTMLUListElement>(null);
     const touchStartX = useRef<number | null>(null);
 
@@ -55,6 +58,23 @@ export function ShowcaseSlider({ cards }: { cards: ShowcaseCard[] }) {
             const [first, second] = Array.from(track.children) as HTMLElement[];
             if (first) setStep(second ? second.offsetLeft - first.offsetLeft : first.offsetWidth);
         });
+        observer.observe(track);
+        return () => observer.disconnect();
+    }, []);
+
+    // Off-screen slides never count as "near" for native lazy loading, so each one would slide in blank.
+    // Load them all once the slider itself is about to scroll into view.
+    useEffect(() => {
+        const track = trackRef.current;
+        if (!track) return;
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (!entry.isIntersecting) return;
+                setNearView(true);
+                observer.disconnect();
+            },
+            { rootMargin: "800px 0px" },
+        );
         observer.observe(track);
         return () => observer.disconnect();
     }, []);
@@ -130,7 +150,7 @@ export function ShowcaseSlider({ cards }: { cards: ShowcaseCard[] }) {
                     }
                     touchStartX.current = null;
                 }}
-                className="flex gap-5"
+                className="flex touch-pan-y gap-5"
                 style={{
                     transform: `translate3d(${-index * step}px, 0, 0)`,
                     transition: animate ? "transform 800ms cubic-bezier(0.65, 0, 0.35, 1)" : "none",
@@ -163,8 +183,10 @@ export function ShowcaseSlider({ cards }: { cards: ShowcaseCard[] }) {
                                     src={card.src}
                                     alt={`${card.title} — Primeway Property Services`}
                                     fill
-                                    sizes="(min-width: 1024px) 30vw, (min-width: 640px) 46vw, 82vw"
+                                    loading={nearView ? "eager" : "lazy"}
+                                    sizes="(min-width: 1368px) 420px, (min-width: 1024px) 31vw, (min-width: 640px) 46vw, 76vw"
                                     className="object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-110"
+                                    style={{ objectPosition: card.focus }}
                                 />
                                 <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
                                 <div
@@ -181,7 +203,7 @@ export function ShowcaseSlider({ cards }: { cards: ShowcaseCard[] }) {
 
                                 <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-6 text-white">
                                     <span aria-hidden="true" className="h-1 w-10 rounded-full bg-brand-2 transition-all duration-500 group-hover:w-20" />
-                                    <h3 className="text-2xl font-semibold tracking-tight">{card.title}</h3>
+                                    <h3 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">{card.title}</h3>
                                     {card.description && (
                                         <p className="line-clamp-2 text-sm text-white/75 transition-colors group-hover:text-white">{card.description}</p>
                                     )}
@@ -203,8 +225,9 @@ export function ShowcaseSlider({ cards }: { cards: ShowcaseCard[] }) {
                                 onClick={() => goTo(i)}
                                 aria-label={`Show ${card.title}`}
                                 aria-current={i === current ? "true" : undefined}
-                                className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-line"
+                                className="flex h-8 flex-1 items-center rounded-full focus-visible:outline-2 focus-visible:outline-brand-2"
                             >
+                                <span className="relative block h-1.5 w-full overflow-hidden rounded-full bg-line">
                                 {i === current && (
                                     // The active bar's animation drives autoplay, so pausing it pauses the timer exactly.
                                     <span
@@ -218,6 +241,7 @@ export function ShowcaseSlider({ cards }: { cards: ShowcaseCard[] }) {
                                     />
                                 )}
                                 {i < current && <span className="absolute inset-0 rounded-full bg-brand-2/40" />}
+                                </span>
                             </button>
                         ))}
                     </div>

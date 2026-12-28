@@ -61,6 +61,10 @@ export const SiteDayPersonSchema = z.object({
   moveMinutes: z.number().default(0),
   forcedCheckout: z.boolean().default(false),
   forgotCheckout: z.boolean().default(false),
+  /** Here temporarily, helping a colleague who asked for support. */
+  support: z
+    .object({ requesterName: z.string().nullish(), from: z.string(), to: z.string(), poId: z.string().nullish() })
+    .nullish(),
   sessions: z.array(SiteDaySessionSchema).default([]),
 });
 
