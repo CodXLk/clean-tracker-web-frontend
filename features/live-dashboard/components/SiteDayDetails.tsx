@@ -29,6 +29,7 @@ import {
   formatMinutes,
   weekdayShort,
 } from "@/features/live-dashboard/lib/siteDayStatus";
+import { TemporaryBadge, supportDates } from "@/features/support/components/supportUi";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/format";
 
@@ -160,7 +161,10 @@ function PeopleList({ people, tz, date, empty, onOpen, showShift }: {
                 ) : (
                   <span className="truncate text-sm font-medium text-on-surface">{p.name}</span>
                 )}
-                {!p.expected && (
+                {p.support && (
+                  <TemporaryBadge title={`${supportDates(p.support.from, p.support.to)}, helping ${p.support.requesterName ?? "a colleague"}`} />
+                )}
+                {!p.expected && !p.support && (
                   <span className="shrink-0 rounded-full bg-grey-100 px-1.5 py-0.5 text-[10px] font-medium text-grey-500">
                     {showShift ? "Not assigned" : "Unscheduled"}
                   </span>

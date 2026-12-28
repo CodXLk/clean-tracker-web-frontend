@@ -154,6 +154,10 @@ export const InvoiceLineSchema = z.object({
   decision: z.enum(["ACCEPTED", "DECLINED"]).nullable().optional(),
   /** The person changed the hours (or fixed amount) the system filled in. */
   hoursChanged: z.boolean().default(false),
+  /** A day support cleaners worked: who asked and why, whether this person was the help, and if it still needs approval. */
+  supportNote: optStr,
+  supportHelper: z.boolean().default(false),
+  supportPending: z.boolean().default(false),
 });
 export type InvoiceLine = z.infer<typeof InvoiceLineSchema>;
 

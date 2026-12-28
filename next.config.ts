@@ -9,6 +9,14 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  images: {
+    localPatterns: [
+      { pathname: "/**", search: "" },
+      // These photos carry a ?v= version (lib/marketing/public-images.ts) so a replaced file is never served from cache.
+      { pathname: "/images/marketing/home/slideshow/**" },
+      { pathname: "/images/marketing/industries/**" },
+    ],
+  },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
@@ -16,6 +24,8 @@ const nextConfig: NextConfig = {
     // The service was renamed from carpet steam cleaning; keep old links and search results working.
     return [
       { source: "/services/carpet-steam-cleaning", destination: "/services/carpet-vacuum-cleaning", permanent: true },
+      // Hospital-grade disinfecting is now offered as part of deep cleaning.
+      { source: "/services/hospital-grade-disinfecting", destination: "/services/deep-cleaning", permanent: true },
     ];
   },
 };

@@ -37,10 +37,10 @@ export function Navbar() {
           className="flex min-w-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-2"
         >
           <Image src="/images/marketing/brand/logomark.png" alt="" aria-hidden="true" width={28} height={28} className="size-7 shrink-0" />
-          <span className="truncate font-medium text-ink">{BUSINESS.name}</span>
+          <span className="truncate text-sm font-medium text-ink min-[360px]:text-base">{BUSINESS.name}</span>
         </Link>
 
-        <nav aria-label="Primary" className="hidden items-center gap-6 lg:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-6 xl:flex">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
@@ -59,11 +59,11 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           <Link
             href="/login"
-            className="hidden rounded-full border border-line px-5 py-2 text-sm font-medium text-ink transition-colors hover:border-brand-2 hover:text-brand-2 lg:inline-flex"
+            className="hidden rounded-full border border-line px-5 py-2 text-sm font-medium text-ink transition-colors hover:border-brand-2 hover:text-brand-2 xl:inline-flex"
           >
             Login
           </Link>
-          <QuoteButton className="hidden lg:inline-flex" />
+          <QuoteButton className="hidden xl:inline-flex" />
 
           <button
             type="button"
@@ -71,7 +71,7 @@ export function Navbar() {
             aria-expanded={open}
             aria-controls="mobile-nav"
             onClick={() => setOpen((v) => !v)}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line text-ink lg:hidden"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line text-ink xl:hidden"
           >
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -82,7 +82,7 @@ export function Navbar() {
         <nav
           id="mobile-nav"
           aria-label="Primary"
-          className="mx-auto mt-2 max-w-[1368px] rounded-2xl bg-white p-3 shadow-lg lg:hidden"
+          className="mx-auto mt-2 max-w-[1368px] rounded-2xl bg-white p-3 shadow-lg xl:hidden"
         >
           <ul className="flex flex-col gap-1">
             {NAV_LINKS.map((link) => (

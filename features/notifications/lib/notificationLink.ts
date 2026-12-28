@@ -63,6 +63,16 @@ export function notificationHref(
     case "LEAVE_APPROVED":
     case "LEAVE_REJECTED":
       return "/dashboard/leave";
+    case "SUPPORT_REQUESTED":
+      return "/dashboard/support";
+    case "SUPPORT_REQUEST_CREATED":
+    case "SUPPORT_ACCEPTED":
+    case "SUPPORT_DECLINED":
+    case "SUPPORT_CANCELLED":
+      if (isCleaner(role)) return "/dashboard/support";
+      return n.refId ? `/admin/workforce?tab=support&request=${n.refId}` : "/admin/workforce?tab=support";
+    case "SUPPORT_HOURS_REVIEW":
+      return n.refId ? `/admin/workforce?tab=support&day=${encodeURIComponent(n.refId)}` : "/admin/workforce?tab=support";
     case "SHIFT_PLAN_SUBMITTED":
     case "SHIFT_ADJUSTMENT_REQUESTED":
       return "/admin/workforce?tab=shift-requests";

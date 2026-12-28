@@ -22,6 +22,7 @@ import { isWorkOrderActiveInOperations } from "@/features/work-orders/schemas/wo
 import { useCertificateLabels } from "@/features/users/hooks/useCertificateTypes";
 import { CertificateBadgeRow, type CertBadge } from "@/features/users/components/CertificateBadge";
 import { certificateAbbreviation, isMandatoryCertificate } from "@/features/users/schemas/document.schema";
+import { SupportRosterGroup } from "@/features/support/components/SupportRosterGroup";
 import { isWorkOrderOnlySite, type Site } from "@/features/user-management/schemas/site.schema";
 
 interface RosterEntry {
@@ -217,6 +218,7 @@ export function SiteRoster({
           <CertificateBadgeRow badges={siteCertBadges} />
         </div>
       )}
+      <SupportRosterGroup siteId={site.id} onView={viewCleanerSchedule} />
       <div className="flex flex-col">
       {isWorkOrderOnly && !hasWorkOrders && (
         <p className="order-1 rounded-xl bg-grey-50 px-3 py-2 text-sm text-body-2">

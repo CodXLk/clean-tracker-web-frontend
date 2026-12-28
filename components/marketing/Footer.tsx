@@ -26,10 +26,10 @@ const LEGAL_LINKS = [
 export function Footer() {
     return (
         <footer className="bg-ink text-white">
-            {/* One row: the heading block and the link columns sit side by side, matching Figma — not stacked in separate bordered blocks. */}
-            <div className="mx-auto flex max-w-[1368px] flex-col gap-12 px-5 py-16 sm:px-8 lg:flex-row lg:items-stretch lg:justify-between">
-                <div className="flex max-w-sm shrink-0 flex-col justify-between gap-5">
-                    <div className="flex flex-col gap-5">
+            {/* Heading block beside the link columns on wide screens; stacked above them until there is room for all five. */}
+            <div className="mx-auto grid max-w-[1368px] gap-12 px-5 py-16 sm:px-8 xl:grid-cols-[300px_1fr] xl:gap-16">
+                <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end xl:flex-col xl:items-start">
+                    <div className="flex max-w-md flex-col gap-5">
                         <h2 className="text-3xl font-medium tracking-tight sm:text-4xl">Commercial Cleaning Services Australia</h2>
                         <p className="text-white/60">
                             Fully insured, police-checked, and WHS-compliant cleaners providing reliable commercial
@@ -41,7 +41,7 @@ export function Footer() {
                     </QuoteButton>
                 </div>
 
-                <div className="grid gap-10 sm:grid-cols-2 lg:flex lg:gap-16">
+                <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[auto_auto_auto_auto] lg:justify-between lg:gap-8">
                     <nav aria-label="Quick links" className="flex flex-col gap-4">
                         <h3 className="text-xl font-medium">Quick Links</h3>
                         <ul className="flex flex-col gap-3">
@@ -85,7 +85,7 @@ export function Footer() {
                             </li>
                             <li className="flex items-start gap-2 text-white/60">
                                 <Mail size={18} className="mt-0.5 shrink-0 text-brand-2" aria-hidden="true" />
-                                <a href={BUSINESS.emailHref} className="rounded break-all underline-offset-4 hover:text-white hover:underline">
+                                <a href={BUSINESS.emailHref} className="rounded whitespace-nowrap underline-offset-4 hover:text-white hover:underline">
                                     {BUSINESS.email}
                                 </a>
                             </li>

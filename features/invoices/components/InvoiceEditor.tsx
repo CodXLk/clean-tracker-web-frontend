@@ -28,6 +28,8 @@ import {
 import { CorrectionsCard } from "@/features/invoices/components/CorrectionsCard";
 import { AddDayForm } from "@/features/invoices/components/AddDayForm";
 import { InvoiceHistoryPanel } from "@/features/invoices/components/InvoiceHistoryPanel";
+import { SupportLineNote } from "@/features/support/components/SupportLineNote";
+import { pendingSupportText } from "@/features/support/lib/supportLine";
 import { dateTimeText, dayText } from "@/features/invoices/lib/format";
 import { cn } from "@/lib/utils/cn";
 import { DateInput } from "@/components/shared/DateInput";
@@ -334,6 +336,8 @@ function StatusBanner({ inv }: { inv: Invoice }) {
         : `${undecided} day(s) added without a check-in will be reviewed by management before they are paid.`,
     });
   }
+  const support = pendingSupportText(inv.lines, inv.can.viewHistory);
+  if (support) messages.push({ tone: "warn", text: support });
   for (const w of approvalWarnings(inv)) messages.push({ tone: "warn", text: w });
   for (const p of inv.pendingPurchases) messages.push({ tone: "info", text: p });
   if (messages.length === 0) return null;
@@ -563,6 +567,8 @@ function LineRow({ inv, line, showPerson, onError }: {
   const decideDay = useDecideInvoiceDay();
   const manager = inv.can.managerEdit;
   const declined = line.decision === "DECLINED";
+  // Support days are approved for everyone at once, not line by line.
+  const editable = line.editable && !(manager && line.supportPending);
   const total = line.rateType === "TOTAL";
   const purchase = line.section === "HAND_CARRY";
   const correction = line.section === "ADJUSTMENT";
@@ -654,6 +660,7 @@ function LineRow({ inv, line, showPerson, onError }: {
         ) : line.locked && line.lockReason ? (
           <span className="flex items-center gap-1 text-[11px] text-grey-500"><Lock size={11} /> {line.lockReason}</span>
         ) : null}
+        <SupportLineNote line={line} canApprove={inv.can.viewHistory} />
         {line.note && <span className="block text-[11px] text-grey-600">Note: {line.note}</span>}
         {line.adminNote && <span className="block text-[11px] text-grey-600">Management: {line.adminNote}</span>}
         {line.editable && (noteOpen ? (
@@ -682,7 +689,7 @@ function LineRow({ inv, line, showPerson, onError }: {
         </td>
       )}
       <td className="px-3 py-2 text-right font-medium">
-        {line.editable ? (
+        {editable ? (
           <input
             type="number"
             min={0}
@@ -701,8 +708,8 @@ function LineRow({ inv, line, showPerson, onError }: {
         ) : (
           hoursText(line.finalMinutes)
         )}
-        {total && line.editable && <span className="block text-[10px] text-grey-500">amount ($)</span>}
-        {overridden && line.editable && !(line.manual && !manager) && (
+        {total && editable && <span className="block text-[10px] text-grey-500">amount ($)</span>}
+        {overridden && editable && !(line.manual && !manager) && (
           <button type="button" onClick={() => save({ reset: true })} className="block w-full text-right text-[10px] text-primary hover:underline">
             reset
           </button>

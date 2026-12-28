@@ -64,6 +64,13 @@ export const NotificationTypeSchema = z
     "INVOICE_APPROVED",
     "INVOICE_REJECTED",
     "INVOICE_REOPENED",
+    // Support requests between cleaners
+    "SUPPORT_REQUESTED",
+    "SUPPORT_REQUEST_CREATED",
+    "SUPPORT_ACCEPTED",
+    "SUPPORT_DECLINED",
+    "SUPPORT_CANCELLED",
+    "SUPPORT_HOURS_REVIEW",
     "WORK_ORDER_CLIENT_REVIEWED",
     // Forward-compat fallback (never sent by the backend)
     "OTHER",

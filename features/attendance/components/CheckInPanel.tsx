@@ -10,6 +10,7 @@ import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { ModalPortal } from "@/components/shared/ModalPortal";
 import { isNfcSupported, readNfcTag } from "@/lib/nfc";
 import { getCurrentPosition, distanceMeters } from "@/lib/geolocation";
+import { TemporaryBadge, supportDates } from "@/features/support/components/supportUi";
 import { cn } from "@/lib/utils/cn";
 import { acquireCheckInPayload as acquirePayload } from "@/features/attendance/lib/acquireCheckInPayload";
 import { forcedCheckoutDetails } from "@/features/attendance/lib/forcedCheckout";
@@ -128,11 +129,11 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
 
   // Supervisors can check in to any site they're assigned to on any day (site visits/inspections
   // aren't bound to a schedule), so they see every assigned site. Cleaners only see sites that
-  // actually have work for them today.
+  // actually have work for them today, plus sites they are helping at (the server limits those to the accepted dates).
   const visibleSites = isSupervisor
     ? entries
     : entries.filter(
-        (e) => e.status === "CHECKED_IN" || e.status === "PAUSED" || todayTasks.some((t) => taskInEntry(t, e)),
+        (e) => !!e.support || e.status === "CHECKED_IN" || e.status === "PAUSED" || todayTasks.some((t) => taskInEntry(t, e)),
       );
 
   // Which of the cleaner's visible sites this single card/slider acts on. Defaults to
@@ -536,7 +537,13 @@ export function CheckInPanel({ sites, isLoading }: CheckInPanelProps) {
           </div>
         </div>
 
-        {(site.contextWorkOrderId || site.workOrderSite) && (
+        {site.support && (
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-grey-700">
+            <TemporaryBadge /> Helping {site.support.requesterName ?? "a colleague"} · {supportDates(site.support.startDate, site.support.endDate)}
+          </p>
+        )}
+
+        {(site.contextWorkOrderId || site.workOrderSite || site.support) && (
           <SeeLocationButton location={{ ...site, name: site.siteName, address: site.streetAddress }} />
         )}
 

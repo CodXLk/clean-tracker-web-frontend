@@ -1,0 +1,8 @@
+import { NextRequest } from "next/server";
+import { proxyBackend } from "@/lib/api/backend";
+import { BACKEND } from "@/lib/api/endpoints";
+
+export async function POST(_request: NextRequest, ctx: RouteContext<"/api/support-requests/[id]/cancel">) {
+  const { id } = await ctx.params;
+  return proxyBackend(BACKEND.support.cancel(id), { method: "POST" });
+}

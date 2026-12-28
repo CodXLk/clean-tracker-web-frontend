@@ -12,6 +12,7 @@ import { WithSantaHat } from "@/components/seasonal/SantaHat";
 import { CheckInPanel } from "@/features/attendance/components/CheckInPanel";
 import { PendingAssignmentsCard } from "@/features/assignment-approvals/components/PendingAssignmentsCard";
 import { LeaveStaffSection } from "@/features/leave/components/LeaveStaffSection";
+import { SupportStaffSection } from "@/features/support/components/SupportStaffSection";
 import { useMySites } from "@/features/attendance/hooks/useAttendance";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { useMyTasks } from "@/features/tasks/hooks/useTasks";
@@ -262,6 +263,12 @@ function DashboardContent() {
             {(isCleaner || isSupervisor) && (
               <div className="lg:col-span-2">
                 <LeaveStaffSection />
+              </div>
+            )}
+
+            {isCleaner && (
+              <div className="lg:col-span-2">
+                <SupportStaffSection />
               </div>
             )}
 
@@ -517,6 +524,8 @@ function DashboardContent() {
             </section>
 
             {(isCleaner || isSupervisor) && <LeaveStaffSection />}
+
+            {isCleaner && <SupportStaffSection />}
 
             {/* Upcoming Shifts */}
             <section

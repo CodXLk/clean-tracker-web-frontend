@@ -51,6 +51,9 @@ export const WorkEntrySchema = z.object({
   workedPercent: z.number().nullable().optional(),
   belowMinimum: z.boolean().optional().default(false),
   autoReviewed: z.boolean().optional().default(false),
+  /** Came as support that day, and who asked for it and why (set for everyone on a support day). */
+  supportHelper: z.boolean().optional().default(false),
+  supportNote: z.string().nullable().optional(),
   sessions: z
     .array(
       z.object({
