@@ -24,7 +24,7 @@ export function SupportDayModal({ day, onClose }: { day: SupportDayKey; onClose:
       ) : !data ? (
         <p role="alert" className="rounded-lg bg-error/10 px-3 py-2 text-sm text-error">{getErrorMessage(query.error)}</p>
       ) : (
-        <DayForm key={query.dataUpdatedAt} data={data} day={day} onClose={onClose} />
+        <DayForm key={JSON.stringify(data.rows)} data={data} day={day} onClose={onClose} />
       )}
     </Modal>
   );
@@ -91,6 +91,9 @@ function DayForm({ data, day, onClose }: { data: SupportDay; day: SupportDayKey;
                   {r.workedMinutes > 0 ? `Worked ${hours(r.workedMinutes)} h` : "Did not check in"}
                   {r.invoiced ? " · on an approved invoice" : r.own ? " · another manager approves your hours" : ""}
                 </p>
+                {r.claimedMinutes != null && (
+                  <p className="text-xs font-medium text-status-pending">Asks for {hours(r.claimedMinutes)} h on their invoice</p>
+                )}
               </div>
               <div className="flex items-end gap-3">
                 {!data.fixedPrice && (

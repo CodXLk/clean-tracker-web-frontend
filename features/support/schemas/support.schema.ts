@@ -79,6 +79,8 @@ const SupportDayRowSchema = z.object({
   approved: z.boolean(),
   invoiced: z.boolean(),
   own: z.boolean(),
+  /** The hours the person asks for on their invoice, when they differ from what was recorded. */
+  claimedMinutes: z.number().nullable().optional(),
 });
 export type SupportDayRow = z.infer<typeof SupportDayRowSchema>;
 
