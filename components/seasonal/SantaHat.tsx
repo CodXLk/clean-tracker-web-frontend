@@ -1,11 +1,11 @@
 "use client";
 
 import { cn } from "@/lib/utils/cn";
-import { useIsChristmas } from "@/lib/seasonal/christmas";
+import { useSeason } from "@/lib/seasonal/useSeasonalEffects";
 
 /** Red Santa hat drawn in SVG (no image asset). Renders nothing outside the Christmas season. */
 export function SantaHat({ size, className }: { size: number; className?: string }) {
-  const christmas = useIsChristmas();
+  const christmas = useSeason("christmas");
   if (!christmas) return null;
   return (
     <svg

@@ -352,6 +352,7 @@ export const ENDPOINTS = {
     sites:      "/setup-progress/sites",
     workOrders: "/setup-progress/work-orders",
   },
+  seasonalEffects: "/seasonal-effects",
   reports: {
     report:        (type: string) => `/reports/${type}`,
     export:        (type: string, format: string) => `/reports/${type}/export/${format}`,
@@ -799,6 +800,7 @@ export const BACKEND = {
     sites:      "/api/v1/setup-progress/sites",
     workOrders: "/api/v1/setup-progress/work-orders",
   },
+  seasonalEffects: "/api/v1/seasonal-effects",
   reports: {
     report:        (type: string) => `/api/v1/reports/${type}`,
     export:        (type: string, format: string) => `/api/v1/reports/${type}/export/${format}`,

@@ -288,6 +288,120 @@ body {
   }
 }
 
+/* ── New Year intro (Jan 1–7, once a day) ─────────────────────────────────────
+   transform/opacity only. Delays and durations come from lib/seasonal/fireworks.ts. */
+@keyframes pw-ny-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pw-ny-rocket {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 55vh, 0);
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes pw-ny-pop {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+@keyframes pw-ny-spark {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translate3d(0, 0, 0) scale(0.5);
+  }
+  8% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(var(--angle)) translate3d(0, var(--reach), 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translate3d(0, var(--reach), 0) scale(0.2);
+  }
+}
+@keyframes pw-ny-plane {
+  from {
+    transform: translate3d(100vw, 0, 0);
+  }
+  to {
+    transform: translate3d(-105%, 0, 0);
+  }
+}
+@keyframes pw-ny-bob {
+  from {
+    transform: translate3d(0, -4px, 0) rotate(-0.8deg);
+  }
+  to {
+    transform: translate3d(0, 4px, 0) rotate(0.8deg);
+  }
+}
+.pw-ny {
+  animation: pw-ny-fade ease-out forwards;
+}
+.pw-ny-rocket {
+  position: absolute;
+  width: 4px;
+  height: 16px;
+  margin-left: -2px;
+  border-radius: 9999px;
+  opacity: 0;
+  animation: pw-ny-rocket ease-out both;
+}
+.pw-ny-pop {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  margin: -36px;
+  border-radius: 9999px;
+  opacity: 0;
+  /* Not "both": it must stay invisible while it waits for its rocket. */
+  animation: pw-ny-pop 0.45s ease-out forwards;
+}
+.pw-ny-spark {
+  position: absolute;
+  width: 5px;
+  height: 13px;
+  margin: -6px 0 0 -2px;
+  border-radius: 9999px;
+  opacity: 0;
+  animation: pw-ny-spark ease-out both;
+}
+.pw-ny-plane {
+  position: absolute;
+  top: 9vh;
+  left: 0;
+  /* Same as the mobile app: 88% of the screen, capped at 460px. */
+  width: min(88vw, 460px);
+  transform: translate3d(100vw, 0, 0);
+  will-change: transform;
+  animation: pw-ny-plane linear both;
+}
+.pw-ny-bob {
+  animation: pw-ny-bob 1.1s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pw-ny {
+    display: none;
+  }
+}
+
 /* ── Christmas intro (December only, once a day) ─────────────────────────────
    transform/opacity only, so the browser composites it on the GPU with no layout work. */
 @keyframes pw-xmas-fall {

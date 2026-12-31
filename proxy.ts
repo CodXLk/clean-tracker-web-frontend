@@ -9,6 +9,8 @@ import {
   isAccessTokenExpired,
   isReportsRoute,
   canViewReports,
+  isSettingsRoute,
+  canManageSettings,
 } from "@/lib/auth/roles";
 
 const PROTECTED_PREFIXES = ["/dashboard", "/admin"];
@@ -65,6 +67,11 @@ export function proxy(request: NextRequest) {
 
     // Financial reports: super admins and company admins only.
     if (isReportsRoute(pathname) && !canViewReports(role)) {
+      return NextResponse.redirect(new URL(landingPath(role), request.url));
+    }
+
+    // App-wide settings: super admins only.
+    if (isSettingsRoute(pathname) && !canManageSettings(role)) {
       return NextResponse.redirect(new URL(landingPath(role), request.url));
     }
   }
