@@ -45,7 +45,9 @@ export function RowMenu({ items, label = "Row actions" }: RowMenuProps) {
       Math.max(VIEWPORT_MARGIN, rect.right - MENU_WIDTH),
       window.innerWidth - MENU_WIDTH - VIEWPORT_MARGIN,
     );
-    setCoords({ top: Math.max(VIEWPORT_MARGIN, top), left });
+    // Neither side may have room for a long menu: keep all of it on screen.
+    const height = Math.min(estimatedHeight, window.innerHeight * 0.8);
+    setCoords({ top: Math.max(VIEWPORT_MARGIN, Math.min(top, window.innerHeight - height - VIEWPORT_MARGIN)), left });
   }, [open, estimatedHeight]);
 
   useEffect(() => {
@@ -62,7 +64,9 @@ export function RowMenu({ items, label = "Row actions" }: RowMenuProps) {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
     }
-    function onScroll() {
+    function onScroll(e: Event) {
+      // Scrolling a long menu itself doesn't close it.
+      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
       setOpen(false);
     }
     document.addEventListener("mousedown", onDown);

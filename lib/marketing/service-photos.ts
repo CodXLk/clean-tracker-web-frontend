@@ -6,16 +6,18 @@ import { listPublicImages } from "./public-images";
  * The one place service photos live: /public/images/marketing/home/slideshow. The home slider, /services and
  * every /services/[slug] page read from it, so replacing a file updates all three.
  *
- * Files play in name order (prefix 01-, 02-…). A file named after a service's display name or slug belongs to it.
+ * Files play in name order (prefix 01-, 02-…). A file named after a service's display name or slug, or after
+ * one of its `slides` (task names such as "Clinical Floor Disinfection"), belongs to that service.
  */
 const SLIDESHOW_DIR = "images/marketing/home/slideshow";
 
 export interface SlideshowPhoto {
     src: string;
-    /** Readable title derived from the file name. */
-    caption: string;
+    /** Card title: the matching slide or service name, otherwise a readable version of the file name. */
+    title: string;
+    description?: string;
     service?: ServiceDefinition;
-    /** True when the file name is just the service name, with no extra words. */
+    /** True when the file name is exactly the service name, which makes it that service's main photo. */
     exact: boolean;
 }
 
@@ -42,11 +44,16 @@ export async function getSlideshowPhotos(): Promise<SlideshowPhoto[]> {
     return images.map(({ name, src }) => {
         const base = name.replace(/^\d+[\s._-]*/, "");
         const words = base.replace(/[_-]+/g, " ").trim();
-        return {
-            src,
-            caption: words ? words.charAt(0).toUpperCase() + words.slice(1) : "Our cleaning work",
-            ...matchService(slugify(base)),
-        };
+        const caption = words ? words.charAt(0).toUpperCase() + words.slice(1) : "Our cleaning work";
+        const slug = slugify(base);
+
+        for (const service of SERVICES) {
+            const slide = service.slides?.find((item) => slugify(item.name) === slug);
+            if (slide) return { src, title: slide.name, description: slide.description, service, exact: false };
+        }
+
+        const { service, exact } = matchService(slug);
+        return { src, title: service && exact ? service.name : caption, description: service?.shortDescription, service, exact };
     });
 }
 

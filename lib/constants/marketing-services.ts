@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { AppWindow, BrushCleaning, Building2, Layers, Sparkles, SprayCan, Wind } from "lucide-react";
+import { AppWindow, Blocks, BrushCleaning, Building2, Layers, Sparkles, SprayCan, Stethoscope, Wind } from "lucide-react";
 import type { FaqItem } from "./faq";
 
 export interface ServiceDefinition {
@@ -21,6 +21,11 @@ export interface ServiceDefinition {
     photoShape: "landscape" | "portrait" | "square";
     /** CSS object-position keeping the subject in view wherever the photo is cropped. */
     photoFocus: string;
+    /**
+     * Slideshow cards that name a task instead of the service. A photo file named after one of these shows that
+     * title and description, and still links to this service.
+     */
+    slides?: { name: string; description: string }[];
     /** Service page body copy. */
     overview: string[];
     /** "What's included" bullets — the first three also appear on the /services card. */
@@ -30,7 +35,7 @@ export interface ServiceDefinition {
     faqs: FaqItem[];
 }
 
-/** The services Primeway offers, one per slideshow photo — single source of truth for footer, home slider, contact form, /services and /services/[slug]. */
+/** The services Primeway offers, each with at least one slideshow photo — single source of truth for footer, home slider, contact form, /services and /services/[slug]. */
 export const SERVICES: ServiceDefinition[] = [
     {
         slug: "regular-commercial-cleaning",
@@ -41,7 +46,7 @@ export const SERVICES: ServiceDefinition[] = [
         metaDescription:
             "Regular commercial cleaning across Australia from Primeway Property Services. Scheduled office and facility cleaning tailored to your operating hours.",
         icon: Building2,
-        fallbackPhoto: "/images/marketing/home/service-regular-cleaning.jpg",
+        fallbackPhoto: "/images/marketing/about/boardroom-table-cleaning.webp",
         photoShape: "landscape",
         photoFocus: "18% 38%",
         overview: [
@@ -182,7 +187,7 @@ export const SERVICES: ServiceDefinition[] = [
         metaDescription:
             "Commercial window and glass cleaning for offices and facilities across Australia from Primeway Property Services.",
         icon: AppWindow,
-        fallbackPhoto: "/images/marketing/home/service-window.jpg",
+        fallbackPhoto: "/images/marketing/about/glass-door-cleaning.webp",
         photoShape: "portrait",
         photoFocus: "50% 15%",
         overview: [
@@ -227,9 +232,9 @@ export const SERVICES: ServiceDefinition[] = [
             "Bring worn hard floors back to life with machine scrubbing, stripping and fresh protective sealing that keeps them presentable for longer.",
         metaDescription: "Commercial floor scrubbing, stripping and sealing across Australia from Primeway Property Services.",
         icon: Layers,
-        fallbackPhoto: "/images/marketing/home/service-floor-scrub.jpg",
+        fallbackPhoto: "/images/marketing/home/blog-hard-floor-scrubbing.webp",
         photoShape: "portrait",
-        photoFocus: "55% 62%",
+        photoFocus: "55% 42%",
         overview: [
             "Hard floors rely on their protective finish. As that finish scratches and traps dirt, mopping stops making a visible difference and the floor itself begins to wear.",
             "We assess your flooring and recommend the right treatment. Sometimes a machine scrub is enough. When the old finish is worn or discoloured, we strip it back, clean the surface and apply new protective coats, then suggest a maintenance plan to extend the result.",
@@ -275,7 +280,7 @@ export const SERVICES: ServiceDefinition[] = [
         metaDescription:
             "Commercial deep cleaning and hospital-grade disinfection of high-touch surfaces for facilities across Australia from Primeway Property Services.",
         icon: Sparkles,
-        fallbackPhoto: "/images/marketing/home/service-deep-cleaning.jpg",
+        fallbackPhoto: "/images/marketing/home/blog-infection-control-disinfecting.jpg",
         photoShape: "landscape",
         photoFocus: "62% 45%",
         overview: [
@@ -322,7 +327,7 @@ export const SERVICES: ServiceDefinition[] = [
             "Clean surfaces, well-managed washrooms and a reliable supply of eco-friendly consumables, handled by one team so nothing runs out.",
         metaDescription: "Workplace and washroom hygiene services with eco-friendly consumable supply for commercial facilities in Australia.",
         icon: SprayCan,
-        fallbackPhoto: "/images/marketing/home/service-hygiene.jpg",
+        fallbackPhoto: "/images/marketing/about/office-kitchen-cleaning.webp",
         photoShape: "landscape",
         photoFocus: "66% 30%",
         overview: [
@@ -355,6 +360,117 @@ export const SERVICES: ServiceDefinition[] = [
             {
                 question: "How do you decide how much stock we need?",
                 answer: "We start with your headcount and usage, then adjust quantities as we see how quickly products are used.",
+            },
+        ],
+    },
+    {
+        slug: "medical-centre-cleaning",
+        name: "Medical Centre Cleaning",
+        shortDescription: "Careful cleaning and disinfection for medical centres, clinics and treatment rooms, planned around your patients.",
+        description:
+            "Methodical cleaning and disinfection for consulting rooms, treatment areas and waiting rooms, carried out by cleaners who follow your infection control procedures.",
+        metaDescription:
+            "Medical centre and clinic cleaning across Australia. Hospital-grade disinfection of treatment rooms, waiting areas and touchpoints from Primeway.",
+        icon: Stethoscope,
+        fallbackPhoto: "/images/marketing/industries/medical-centres.webp",
+        photoShape: "landscape",
+        photoFocus: "80% 10%",
+        slides: [
+            {
+                name: "Medical Equipment Disinfection",
+                description: "Hospital-grade disinfection of lights, beds, trolleys and other approved equipment surfaces.",
+            },
+            {
+                name: "Clinical Floor Disinfection",
+                description: "Careful mopping and disinfection of treatment room floors, right up to beds and equipment.",
+            },
+        ],
+        overview: [
+            "Patients notice how clean a medical centre is before they meet a doctor. Behind that first impression, treatment beds, equipment surfaces, floors and door handles are touched all day, so they need a careful, repeatable cleaning routine.",
+            "We agree on a scope for each room with your practice manager, including what our team should and shouldn't touch. Surfaces are cleaned first and then disinfected with hospital-grade products, using colour-coded equipment to keep clinical areas, washrooms and kitchens separate.",
+        ],
+        included: [
+            "Consulting and treatment room cleaning",
+            "Hospital-grade disinfection of touchpoints",
+            "Clinical floor mopping",
+            "Waiting rooms, reception and washrooms",
+            "Colour-coded cloths and mops",
+            "Visits outside consulting hours",
+        ],
+        benefits: [
+            { title: "Supports infection control", description: "A clean-then-disinfect process focused on the surfaces people touch most." },
+            { title: "Reassures patients", description: "Fresh, orderly rooms help people feel comfortable and cared for." },
+            { title: "Clear records", description: "An agreed scope and digital inspections show what was done and when." },
+        ],
+        idealFor: ["GP clinics", "Specialist rooms", "Imaging clinics", "Dental practices", "Allied health"],
+        faqs: [
+            {
+                question: "Do you clean medical equipment?",
+                answer:
+                    "We can wipe down the external surfaces you approve, such as lights, trolleys and beds. Clinical instruments and specialised equipment stay with your trained staff.",
+            },
+            {
+                question: "Which disinfectants do you use?",
+                answer:
+                    "We use hospital-grade disinfectants suited to the surface and follow the contact time on the label. If your practice has preferred products, we can work with those.",
+            },
+            {
+                question: "Can you clean while the clinic is open?",
+                answer:
+                    "Most cleaning is done before or after consulting hours. We can also arrange daytime visits for washrooms, waiting areas and spills.",
+            },
+        ],
+    },
+    {
+        slug: "childcare-centre-cleaning",
+        name: "Childcare Centre Cleaning",
+        shortDescription: "Thorough, child-conscious cleaning for playrooms, sleep areas and washrooms, ready for the first drop-off.",
+        description:
+            "Clean, fresh and welcoming spaces for little ones, from play mats and carpets to tables and washrooms, looked after by cleaners with Working with Children Checks.",
+        metaDescription:
+            "Childcare centre and early learning cleaning across Australia by cleaners with Working with Children Checks. Playrooms, carpets, washrooms and more.",
+        icon: Blocks,
+        fallbackPhoto: "/images/marketing/industries/childcare.webp",
+        photoShape: "landscape",
+        photoFocus: "80% 45%",
+        slides: [
+            {
+                name: "Child-Conscious Cleaning",
+                description: "Thorough cleaning of play areas, rugs and low surfaces, planned around little ones.",
+            },
+        ],
+        overview: [
+            "Children play on the floor, share toys and touch everything, so a childcare centre gets dirty quickly and in places other workplaces don't. Rugs, low shelves, small tables and nappy change areas all need regular attention.",
+            "We plan the work around your opening hours and room routines, choose eco-friendly products where they suit the task, and put furniture and play areas back the way your educators left them. All of our team members hold Working with Children Checks.",
+        ],
+        included: [
+            "Playroom floors, rugs and carpets",
+            "Tables, chairs and low shelving",
+            "Washrooms and nappy change areas",
+            "Door handles, gates and touchpoints",
+            "Kitchens and staff rooms",
+            "Visits before opening or after close",
+        ],
+        benefits: [
+            { title: "Healthier rooms", description: "Regular attention to floors and shared surfaces helps limit the spread of germs." },
+            { title: "Trusted people", description: "Every cleaner has a Police Check and a Working with Children Check." },
+            { title: "Ready each morning", description: "Rooms are clean, dry and set up before families arrive." },
+        ],
+        idealFor: ["Childcare centres", "Kindergartens", "Early learning", "Preschools", "After-school care"],
+        faqs: [
+            {
+                question: "Are your cleaners cleared to work around children?",
+                answer: "Yes. All team members hold a Working with Children Check as well as a Police Check, and we verify their right to work.",
+            },
+            {
+                question: "Are your products suitable for childcare centres?",
+                answer:
+                    "We choose eco-friendly products where they suit the task and store all chemicals away from children. Safety Data Sheets are available for everything we use.",
+            },
+            {
+                question: "Do you clean toys?",
+                answer:
+                    "We can include hard, washable toys and play equipment in your scope. Let us know which items you'd like cleaned and how often.",
             },
         ],
     },

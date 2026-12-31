@@ -14,6 +14,8 @@ export function useWorkOrderHours(workOrderId: string | undefined, enabled = tru
   return useQuery({
     queryKey: hoursKey(workOrderId ?? "none"),
     enabled: Boolean(workOrderId) && enabled,
+    // The split follows the assigned cleaners and the allocated amount, which are changed elsewhere.
+    refetchOnMount: "always",
     queryFn: async () => {
       const { data } = await clientApi.get(ENDPOINTS.workOrders.hours(workOrderId as string));
       return WorkOrderHoursReviewSchema.parse(data);

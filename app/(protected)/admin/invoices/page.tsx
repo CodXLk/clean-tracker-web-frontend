@@ -2,11 +2,13 @@
 
 import { Suspense, useState } from "react";
 import { InvoicesPanel } from "@/features/invoices/components/InvoicesPanel";
+import { ClientInvoicesPanel } from "@/features/client-invoices/components/ClientInvoicesPanel";
 import { RatesPanel } from "@/features/invoices/components/RatesPanel";
 import { cn } from "@/lib/utils/cn";
 
 const TABS = [
-  { id: "invoices", label: "Invoices" },
+  { id: "invoices", label: "Staff invoices" },
+  { id: "clients", label: "Client invoices" },
   { id: "rates", label: "Rates & agreed hours" },
 ] as const;
 
@@ -16,8 +18,9 @@ export default function InvoicesPage() {
     <div className="p-6 lg:p-8">
       <div className="mx-auto max-w-7xl">
         <p className="mb-4 text-sm text-grey-500">
-          Cleaners and supervisors create and complete their own invoices; pending ones wait here for your approval.
-          Set site rates, agreed hours and supervision rates under Rates &amp; agreed hours.
+          {tab === "clients"
+            ? "Create invoices for your clients’ sites and completed work orders, check the email and PDF, then send them."
+            : "Cleaners and supervisors create and complete their own invoices; pending ones wait here for your approval. Set site rates, agreed hours and supervision rates under Rates & agreed hours."}
         </p>
         <div className="mb-4 flex gap-2" role="tablist">
           {TABS.map((t) => (
@@ -40,6 +43,8 @@ export default function InvoicesPage() {
           <Suspense fallback={null}>
             <InvoicesPanel />
           </Suspense>
+        ) : tab === "clients" ? (
+          <ClientInvoicesPanel />
         ) : (
           <RatesPanel />
         )}

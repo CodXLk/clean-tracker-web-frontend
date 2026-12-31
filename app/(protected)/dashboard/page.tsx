@@ -17,6 +17,7 @@ import { useMySites } from "@/features/attendance/hooks/useAttendance";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { useMyTasks } from "@/features/tasks/hooks/useTasks";
 import { useComplaints } from "@/features/complaints/hooks/useComplaints";
+import type { Complaint } from "@/features/complaints/schemas/complaint.schema";
 import { useMyInspectionSchedules } from "@/features/user-management/hooks/useSupervisorSchedules";
 import { useUnreadCount } from "@/features/notifications/hooks/useNotifications";
 import { formatTaskTime, toLocalDateString } from "@/features/tasks/lib/task-utils";
@@ -71,6 +72,11 @@ function inspectionDateLabel(iso: string): string {
   return formatDate(iso, { weekday: "short", day: "numeric", month: "short" });
 }
 
+/** "In progress · Ground · Lobby" */
+function complaintLine(c: Complaint): string {
+  return [c.status === "open" ? "Open" : "In progress", c.floor, c.area].filter(Boolean).join(" · ");
+}
+
 export default function DashboardPage() {
   return (
     <Suspense fallback={null}>
@@ -103,8 +109,6 @@ function DashboardContent() {
   const { data: unreadCount = 0 } = useUnreadCount();
 
   const isSupervisor = me?.role === "SUPERVISOR";
-  // Completing complaints is a cleaner obligation; supervisors review them in the Complaints
-  // tab, so the home alert/gate only counts complaints when acting as a cleaner.
   const isCleaner = me?.role === "CLEANER";
   const { data: inspectionSchedules = [] } = useMyInspectionSchedules(isSupervisor);
 
@@ -133,9 +137,10 @@ function DashboardContent() {
     return { total, completed, pending: total - completed };
   }, [todayTasks]);
 
-  const openComplaints = useMemo(
-    () => (isCleaner ? (complaintsData?.complaints ?? []).filter((c) => c.status === "open") : []),
-    [complaintsData, isCleaner],
+  // Still to be fixed; "closed" ones only wait for a supervisor's review.
+  const activeComplaints = useMemo(
+    () => (complaintsData?.complaints ?? []).filter((c) => c.status === "open" || c.status === "in_progress"),
+    [complaintsData],
   );
 
   const upcomingShifts = useMemo(() => buildUpcomingShifts(upcomingTasks), [upcomingTasks]);
@@ -203,15 +208,18 @@ function DashboardContent() {
             />
             <AdminStatCard
               icon={AlertTriangle}
-              iconBg={openComplaints.length > 0 ? "bg-danger/10" : "bg-success/10"}
-              iconColor={openComplaints.length > 0 ? "text-danger" : "text-success"}
-              value={openComplaints.length}
-              label="Open Complaints"
+              iconBg={activeComplaints.length > 0 ? "bg-danger/10" : "bg-success/10"}
+              iconColor={activeComplaints.length > 0 ? "text-danger" : "text-success"}
+              value={activeComplaints.length}
+              label="Active Complaints"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <section aria-labelledby="attendance-heading" className="rounded-2xl bg-surface p-5 shadow-sm">
+            <section
+              aria-labelledby="attendance-heading"
+              className={cn("rounded-2xl bg-surface p-5 shadow-sm", activeComplaints.length === 0 && "lg:col-span-2")}
+            >
               <div className="mb-4 flex items-center gap-2">
                 <Clock size={18} className="text-ink" aria-hidden="true" />
                 <h2 id="attendance-heading" className="text-sm font-semibold text-on-surface">
@@ -224,41 +232,30 @@ function DashboardContent() {
               </div>
             </section>
 
-            <section aria-labelledby="complaints-heading" className="rounded-2xl bg-surface p-5 shadow-sm">
-              <div className="mb-4 flex items-center gap-2">
-                <AlertTriangle
-                  size={18}
-                  className={openComplaints.length > 0 ? "text-danger" : "text-success"}
-                  aria-hidden="true"
-                />
-                <h2 id="complaints-heading" className="text-sm font-semibold text-on-surface">
-                  Complaints Alert
-                </h2>
-              </div>
-              {openComplaints.length > 0 ? (
-                <>
-                  <div className="mb-4 flex flex-col gap-2">
-                    {openComplaints.slice(0, 3).map((c) => {
-                      const location = [c.floor, c.area].filter(Boolean).join(" · ");
-                      return (
-                        <div key={c.id} className="rounded-xl border border-grey-200 bg-grey-50 px-3 py-2.5">
-                          <p className="text-xs font-semibold text-on-surface">{c.title}</p>
-                          {location && <p className="text-xs text-grey-500">{location}</p>}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <Link
-                    href="/admin/complaints"
-                    className="block w-full rounded-xl bg-danger py-2.5 text-center text-sm font-semibold text-white transition-opacity hover:opacity-90"
-                  >
-                    View All Complaints
-                  </Link>
-                </>
-              ) : (
-                <p className="text-sm text-grey-500">No open complaints right now.</p>
-              )}
-            </section>
+            {activeComplaints.length > 0 && (
+              <section aria-labelledby="complaints-heading" className="rounded-2xl bg-surface p-5 shadow-sm">
+                <div className="mb-4 flex items-center gap-2">
+                  <AlertTriangle size={18} className="text-danger" aria-hidden="true" />
+                  <h2 id="complaints-heading" className="text-sm font-semibold text-on-surface">
+                    Complaints Alert
+                  </h2>
+                </div>
+                <div className="mb-4 flex flex-col gap-2">
+                  {activeComplaints.slice(0, 3).map((c) => (
+                    <div key={c.id} className="rounded-xl border border-grey-200 bg-grey-50 px-3 py-2.5">
+                      <p className="text-xs font-semibold text-on-surface">{c.title}</p>
+                      <p className="text-xs text-grey-600">{complaintLine(c)}</p>
+                    </div>
+                  ))}
+                </div>
+                <Link
+                  href="/admin/complaints"
+                  className="block w-full rounded-xl bg-danger py-2.5 text-center text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                >
+                  View All Complaints
+                </Link>
+              </section>
+            )}
 
             {(isCleaner || isSupervisor) && (
               <div className="lg:col-span-2">
@@ -456,72 +453,43 @@ function DashboardContent() {
               </div>
             </section>
 
-            {/* Complaints Alert */}
-            <section
-              aria-labelledby="complaints-heading-mobile"
-              className={cn(
-                "rounded-3xl p-5 shadow-sm border",
-                openComplaints.length > 0
-                  ? "bg-gradient-to-br from-red-50 to-red-100 border-red-200"
-                  : "bg-white/60 border-white/20",
-              )}
-            >
-              <div className="mb-3 flex items-center gap-2">
-                <div
-                  className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-                    openComplaints.length > 0 ? "bg-danger/10" : "bg-success/10",
-                  )}
-                >
-                  <AlertTriangle
-                    size={18}
-                    className={openComplaints.length > 0 ? "text-danger" : "text-success"}
-                  />
-                </div>
-                <div>
-                  <h2
-                    id="complaints-heading-mobile"
-                    className={cn(
-                      "text-sm font-bold",
-                      openComplaints.length > 0 ? "text-danger" : "text-on-surface",
-                    )}
-                  >
-                    Complaints Alert
-                  </h2>
-                  <p className="text-xs text-grey-700 leading-snug">
-                    {openComplaints.length > 0
-                      ? `You have ${openComplaints.length} open ${
-                          openComplaints.length === 1 ? "complaint" : "complaints"
-                        } that require attention`
-                      : "No open complaints right now"}
-                  </p>
-                </div>
-              </div>
-
-              {openComplaints.length > 0 && (
-                <div className="mb-4 flex flex-col gap-2">
-                  {openComplaints.slice(0, 3).map((c) => {
-                    const location = [c.floor, c.area].filter(Boolean).join(" · ");
-                    return (
-                      <div
-                        key={c.id}
-                        className="rounded-xl border border-red-200 bg-white/60 px-3 py-2.5"
-                      >
-                        <p className="text-xs font-semibold text-on-surface">{c.title}</p>
-                        {location && <p className="text-xs text-grey-500">{location}</p>}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <Link
-                href="/admin/complaints"
-                className="block w-full rounded-2xl bg-gradient-to-r from-danger to-red-600 py-2.5 text-center text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            {/* Complaints Alert: only while there is something to deal with. */}
+            {activeComplaints.length > 0 && (
+              <section
+                aria-labelledby="complaints-heading-mobile"
+                className="rounded-3xl border border-red-200 bg-gradient-to-br from-red-50 to-red-100 p-5 shadow-sm"
               >
-                View All Complaints
-              </Link>
-            </section>
+                <div className="mb-3 flex items-center gap-2">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-danger/10">
+                    <AlertTriangle size={18} className="text-danger" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2 id="complaints-heading-mobile" className="text-sm font-bold text-danger">
+                      Complaints Alert
+                    </h2>
+                    <p className="text-xs leading-snug text-grey-700">
+                      {activeComplaints.length === 1
+                        ? "1 complaint needs attention"
+                        : `${activeComplaints.length} complaints need attention`}
+                    </p>
+                  </div>
+                </div>
+                <div className="mb-4 flex flex-col gap-2">
+                  {activeComplaints.slice(0, 3).map((c) => (
+                    <div key={c.id} className="rounded-xl border border-red-200 bg-white/60 px-3 py-2.5">
+                      <p className="text-xs font-semibold text-on-surface">{c.title}</p>
+                      <p className="text-xs text-grey-600">{complaintLine(c)}</p>
+                    </div>
+                  ))}
+                </div>
+                <Link
+                  href="/admin/complaints"
+                  className="block w-full rounded-2xl bg-gradient-to-r from-danger to-red-600 py-2.5 text-center text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                >
+                  View All Complaints
+                </Link>
+              </section>
+            )}
 
             {(isCleaner || isSupervisor) && <LeaveStaffSection />}
 

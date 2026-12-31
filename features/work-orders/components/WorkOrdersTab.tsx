@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Eye, Pencil, Trash2, Users, UserCog, ListPlus, Building2, Wallet } from "lucide-react";
+import { Plus, Eye, Pencil, Trash2, Users, UserCog, ListPlus, Building2, Wallet, DollarSign, Send, Files, History, Handshake, Mail, ListChecks } from "lucide-react";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { SearchInput } from "@/components/shared/SearchInput";
@@ -25,6 +25,25 @@ import { WorkOrderFormModal } from "./WorkOrderFormModal";
 import { WorkOrderDetailModal } from "./WorkOrderDetailModal";
 import { WorkOrderProfilesModal } from "./WorkOrderProfilesModal";
 import { WorkOrderSharesModal } from "./WorkOrderSharesModal";
+import { WorkOrderBillingModal } from "./WorkOrderBillingModal";
+import { WorkOrderSendModal } from "./WorkOrderSendModal";
+import { WorkOrderDocumentsModal } from "./WorkOrderDocumentsModal";
+import { WorkOrderAuditModal } from "./WorkOrderAuditModal";
+import { OutsourceAmountModal } from "./OutsourceAmountModal";
+import { useSetupProgress } from "@/features/setup-progress/hooks/useSetupProgress";
+import { isReady, type SetupFix } from "@/features/setup-progress/lib/progress";
+import { SetupProgressButton } from "@/features/setup-progress/components/SetupProgressButton";
+import { SetupAttentionBar } from "@/features/setup-progress/components/SetupAttentionBar";
+import { SetupChecklistModal } from "@/features/setup-progress/components/SetupChecklistModal";
+import { canManageWorkOrderBilling, clientAmountText, formatAud } from "@/features/work-orders/lib/billing";
+import { useEmailOutsourceCompany } from "@/features/work-orders/hooks/useWorkOrderBilling";
+import type { DocumentSubject } from "@/features/work-orders/lib/documentSubject";
+import {
+  canQuoteOutsource,
+  sendableDocument,
+  WORK_ORDER_DOCUMENT_LABELS,
+  type WorkOrderDocumentType,
+} from "@/features/work-orders/schemas/workOrderBilling.schema";
 import { formatDate } from "@/lib/utils/format";
 
 /** Compact span of the dates a work order has tasks on (derived from its task occurrences). */
@@ -71,6 +90,17 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
   const [manage, setManage] = useState<{ workOrder: WorkOrder; kind: "cleaner" | "supervisor" } | null>(null);
   const [shares, setShares] = useState<{ workOrder: WorkOrder; complete: boolean } | null>(null);
   const [addTasks, setAddTasks] = useState<WorkOrder | null>(null);
+  const canBill = canManageWorkOrderBilling(me.data?.role);
+  const [billing, setBilling] = useState<
+    ({ workOrder: WorkOrder } & ({ view: "amount" | "outsourceAmount" | "documents" | "audit" } | { view: "send"; type: WorkOrderDocumentType })) | null
+  >(null);
+  const subject: DocumentSubject | null = billing && { kind: "workOrder", id: billing.workOrder.id, poId: billing.workOrder.poId };
+  const emailCompany = useEmailOutsourceCompany();
+  const [pendingEmail, setPendingEmail] = useState<WorkOrder | null>(null);
+  const setup = useSetupProgress("workOrders", canBill);
+  const [checklist, setChecklist] = useState<WorkOrder | null>(null);
+  const checklistProgress = checklist && setup.byId.get(checklist.id);
+  const [onlyUnready, setOnlyUnready] = useState(false);
   // A just-created work order awaiting the "add tasks now?" prompt.
   const [promptAddTasks, setPromptAddTasks] = useState<WorkOrder | null>(null);
   const [pendingDelete, setPendingDelete] = useState<WorkOrder | null>(null);
@@ -86,13 +116,14 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
   const shareUnit = shareCheck.data?.mode === "RATE_PER_HOUR" ? "hours" : "amount";
 
   const workOrders = useMemo(() => {
-    const list = workOrdersQuery.data ?? [];
+    const unready = setup.list.filter((p) => !isReady(p)).map((p) => p.id);
+    const list = (workOrdersQuery.data ?? []).filter((w) => !onlyUnready || unready.length === 0 || unready.includes(w.id));
     const q = search.trim().toLowerCase();
     if (!q) return list;
     return list.filter(
       (w) => w.poId.toLowerCase().includes(q) || (w.siteName ?? "").toLowerCase().includes(q),
     );
-  }, [workOrdersQuery.data, search]);
+  }, [workOrdersQuery.data, search, onlyUnready, setup.list]);
 
   // Client-side pagination over the (searched) list; the page is clamped so removals never strand it.
   const [page, setPage] = useState(1);
@@ -103,6 +134,43 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
     () => workOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [workOrders, currentPage, pageSize],
   );
+
+  function fixWorkOrder(w: WorkOrder, key: string): SetupFix | null {
+    switch (key) {
+      case "ADDRESS":
+      case "START_DATE":
+        return { label: "Edit", run: () => setFormModal({ workOrder: w }) };
+      case "STAFF_AMOUNTS":
+        // Client service managers don't see what the staff are allocated.
+        return canManage ? { label: "Edit", run: () => setFormModal({ workOrder: w }) } : null;
+      case "TASKS":
+        return { label: "Add tasks", run: () => setAddTasks(w) };
+      case "CLEANERS":
+        return { label: "Assign", run: () => setManage({ workOrder: w, kind: "cleaner" }) };
+      case "SUPERVISORS":
+        return { label: "Assign", run: () => setManage({ workOrder: w, kind: "supervisor" }) };
+      case "CLIENT_AMOUNT":
+        return { label: "Set amount", run: () => setBilling({ workOrder: w, view: "amount" }) };
+      case "OUTSOURCE_AMOUNT":
+        return { label: "Set amount", run: () => setBilling({ workOrder: w, view: "outsourceAmount" }) };
+      case "CLEANERS_SHARE":
+        return w.cleanerProfiles.some((p) => p.cleanerId)
+          ? { label: "Review", run: () => setShares({ workOrder: w, complete: false }) }
+          : null;
+      case "OUTSOURCE_EMAIL":
+        return canQuoteOutsource(w)
+          ? {
+              label: "Send email",
+              run: () => {
+                emailCompany.reset();
+                setPendingEmail(w);
+              },
+            }
+          : null;
+      default:
+        return null;
+    }
+  }
 
   function confirmDelete() {
     if (!pendingDelete) return;
@@ -207,6 +275,20 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
         </p>
       )}
 
+      {canBill && setup.list.length > 0 && (
+        <div className="mb-4">
+          <SetupAttentionBar
+            list={setup.list}
+            noun="work order"
+            only={onlyUnready}
+            onOnlyChange={(only) => {
+              setOnlyUnready(only);
+              setPage(1);
+            }}
+          />
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-2xl bg-surface shadow-sm">
         {workOrdersQuery.isLoading ? (
           <div className="flex justify-center py-16">
@@ -245,6 +327,7 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
                       >
                         <Eye size={14} aria-hidden="true" /> Details
                       </button>
+                      {!w.outsourceCompanyId && (
                       <button
                         type="button"
                         onClick={() => setShares({ workOrder: w, complete: false })}
@@ -252,6 +335,7 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
                       >
                         <Wallet size={14} aria-hidden="true" /> Cleaners share
                       </button>
+                      )}
                       <button
                         type="button"
                         disabled={isCompleted || updateStatus.isPending}
@@ -276,6 +360,7 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
               <thead>
                 <tr className="border-b border-grey-300 text-xs uppercase tracking-wide text-grey-500">
                   <th className="px-5 py-3 font-medium">PO ID</th>
+                  {canBill && <th className="px-5 py-3 font-medium">Setup</th>}
                   <th className="px-5 py-3 font-medium">Site</th>
                   <th className="px-5 py-3 font-medium">Dates</th>
                   {!isSupervisor && <th className="px-5 py-3 font-medium">Cleaners</th>}
@@ -289,16 +374,29 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
                   <tr key={w.id} className="border-b border-grey-100 last:border-0">
                     <td className="px-5 py-3.5 font-medium text-on-surface">
                       <span className="inline-flex items-center gap-1.5">
-                        {w.poId}
+                        <span className="whitespace-nowrap">{w.poId}</span>
                         {w.requestedByClient && <ClientRequestBadge />}
                         {w.changesRequested && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">Client asked for changes</span>}
                       </span>
                     </td>
+                    {canBill && (
+                      <td className="px-5 py-3.5">
+                        <SetupProgressButton progress={setup.byId.get(w.id)} name={w.poId} onOpen={() => setChecklist(w)} />
+                      </td>
+                    )}
                     <td className="px-5 py-3.5 text-grey-700">{w.siteName ?? "—"}</td>
                     <td className="px-5 py-3.5 text-grey-700">{formatDates(w.taskDates)}</td>
                     {!isSupervisor && (
                     <td className="px-5 py-3.5 text-grey-700">
-                      {w.cleanerProfiles.filter((s) => s.cleanerId).length}/{w.numberOfCleaners}
+                      {w.outsourceCompanyId
+                        ? <span title="Outsourced">{w.outsourceCompanyName} <span className="text-xs text-grey-500">(outsourced)</span></span>
+                        : `${w.cleanerProfiles.filter((s) => s.cleanerId).length}/${w.numberOfCleaners}`}
+                      {w.outsourceCompanyId && canBill && (
+                        <span className="mt-0.5 block text-xs text-grey-600">
+                          Client {clientAmountText(w)}<br />
+                          Outsource {w.outsourceAmount == null ? "Not set" : formatAud(w.outsourceAmount)}
+                        </span>
+                      )}
                     </td>
                     )}
                     {!isSupervisor && <td className="px-5 py-3.5 text-grey-700">{w.taskCount}</td>}
@@ -369,11 +467,11 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
                                 label={`Actions for ${w.poId}`}
                                 items={[
                                   { label: "View details", icon: Eye, onClick: () => setDetail(w) },
-                                  {
+                                  ...(w.outsourceCompanyId ? [] : [{
                                     label: "Cleaners share",
                                     icon: Wallet,
                                     onClick: () => setShares({ workOrder: w, complete: false }),
-                                  },
+                                  }]),
                                 ]}
                               />
                               </>
@@ -384,6 +482,9 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
                           label={`Actions for ${w.poId}`}
                           items={[
                             { label: "View details", icon: Eye, onClick: () => setDetail(w) },
+                            ...(setup.byId.has(w.id)
+                              ? [{ label: "Setup checklist", icon: ListChecks, onClick: () => setChecklist(w) }]
+                              : []),
                             {
                               label: "Add tasks",
                               icon: ListPlus,
@@ -400,21 +501,63 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
                                 setFormModal({ workOrder: w });
                               },
                             },
-                            {
+                            ...(w.outsourceCompanyId ? [] : [{
                               label: "Assign cleaners",
                               icon: Users,
                               onClick: () => setManage({ workOrder: w, kind: "cleaner" }),
-                            },
+                            }]),
                             {
                               label: "Assign supervisors",
                               icon: UserCog,
                               onClick: () => setManage({ workOrder: w, kind: "supervisor" }),
                             },
-                            {
+                            ...(w.outsourceCompanyId ? [] : [{
                               label: "Review cleaners share",
                               icon: Wallet,
                               onClick: () => setShares({ workOrder: w, complete: false }),
-                            },
+                            }]),
+                            ...(canBill
+                              ? [
+                                  {
+                                    label: "Client amount",
+                                    icon: DollarSign,
+                                    onClick: () => setBilling({ workOrder: w, view: "amount" }),
+                                  },
+                                  {
+                                    label: `Send ${WORK_ORDER_DOCUMENT_LABELS[sendableDocument(w.status)].toLowerCase()}`,
+                                    icon: Send,
+                                    onClick: () => setBilling({ workOrder: w, view: "send", type: sendableDocument(w.status) }),
+                                  },
+                                  ...(canQuoteOutsource(w)
+                                    ? [
+                                        {
+                                          label: "Send outsource quotation",
+                                          icon: Handshake,
+                                          onClick: () => setBilling({ workOrder: w, view: "send", type: "OUTSOURCE_QUOTATION" }),
+                                        },
+                                        {
+                                          label: "Email job to outsource company",
+                                          icon: Mail,
+                                          onClick: () => {
+                                            setBanner(null);
+                                            emailCompany.reset();
+                                            setPendingEmail(w);
+                                          },
+                                        },
+                                      ]
+                                    : []),
+                                  {
+                                    label: "Quotations & invoices",
+                                    icon: Files,
+                                    onClick: () => setBilling({ workOrder: w, view: "documents" }),
+                                  },
+                                  {
+                                    label: "View audit log",
+                                    icon: History,
+                                    onClick: () => setBilling({ workOrder: w, view: "audit" }),
+                                  },
+                                ]
+                              : []),
                             {
                               label: "Remove",
                               icon: Trash2,
@@ -485,6 +628,69 @@ export function WorkOrdersTab({ onAddWorkOrderSite }: { onAddWorkOrderSite?: () 
           }
         />
       )}
+      {checklist && checklistProgress && (
+        <SetupChecklistModal
+          name={`Work order ${checklist.poId}`}
+          noun="work order"
+          progress={checklistProgress}
+          fix={(key) => fixWorkOrder(checklist, key)}
+          onClose={() => setChecklist(null)}
+        />
+      )}
+      {billing?.view === "outsourceAmount" && (
+        <OutsourceAmountModal workOrderId={billing.workOrder.id} poId={billing.workOrder.poId} onClose={() => setBilling(null)} />
+      )}
+      {billing?.view === "amount" && (
+        <WorkOrderBillingModal workOrderId={billing.workOrder.id} poId={billing.workOrder.poId} onClose={() => setBilling(null)} />
+      )}
+      {billing?.view === "send" && subject && (
+        <WorkOrderSendModal
+          subject={subject}
+          type={billing.type}
+          onClose={() => setBilling(null)}
+          onViewSent={() => setBilling({ workOrder: billing.workOrder, view: "documents" })}
+          onEdit={() => {
+            setBilling(null);
+            setFormModal({ workOrder: billing.workOrder });
+          }}
+        />
+      )}
+      {billing?.view === "documents" && subject && (
+        <WorkOrderDocumentsModal
+          subject={subject}
+          sendable={[sendableDocument(billing.workOrder.status), ...(canQuoteOutsource(billing.workOrder) ? (["OUTSOURCE_QUOTATION"] as const) : [])]}
+          onSend={(type) => setBilling({ workOrder: billing.workOrder, view: "send", type })}
+          onClose={() => setBilling(null)}
+        />
+      )}
+      {billing?.view === "audit" && subject && <WorkOrderAuditModal subject={subject} onClose={() => setBilling(null)} />}
+
+      <ConfirmDialog
+        open={!!pendingEmail}
+        tone="primary"
+        title="Email the job details"
+        description={
+          pendingEmail
+            ? `Email ${pendingEmail.outsourceCompanyName} the current details of work order ${pendingEmail.poId}? No amounts are included.`
+            : ""
+        }
+        confirmLabel="Send email"
+        isPending={emailCompany.isPending}
+        error={emailCompany.isError ? getErrorMessage(emailCompany.error) : undefined}
+        onConfirm={() => {
+          if (!pendingEmail) return;
+          emailCompany.mutate(pendingEmail.id, {
+            onSuccess: () => {
+              setBanner({ kind: "success", text: `Job details of ${pendingEmail.poId} emailed to ${pendingEmail.outsourceCompanyName}.` });
+              setPendingEmail(null);
+            },
+          });
+        }}
+        onClose={() => {
+          if (!emailCompany.isPending) setPendingEmail(null);
+        }}
+      />
+
       {addTasksConfig && (
         <NewAssignmentModal
           open={!!addTasks}

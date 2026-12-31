@@ -17,11 +17,17 @@ interface LocationPickerProps {
   onChange: (link: string) => void;
   /** Called with the raw coordinates whenever a location is selected. */
   onCoordsChange?: (coords: { lat: number; lng: number }) => void;
+  /** Called with the address when a searched place is picked. */
+  onAddressFound?: (address: string) => void;
   /** Whether the parent form shows a Google Maps link field above the map (hints refer to it). */
   linkFieldShown?: boolean;
 }
 
-export function LocationPicker({ value, onChange, onCoordsChange, linkFieldShown = true }: LocationPickerProps) {
+export function LocationPicker({ value, onChange, onCoordsChange, onAddressFound, linkFieldShown = true }: LocationPickerProps) {
+  const onAddressRef = useRef(onAddressFound);
+  useEffect(() => {
+    onAddressRef.current = onAddressFound;
+  });
   const mapRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mapObj = useRef<GoogleMap | null>(null);
@@ -106,6 +112,7 @@ export function LocationPicker({ value, onChange, onCoordsChange, linkFieldShown
               applyLocation(location.lat(), location.lng(), true);
               setStatusMessage(label || "Location selected.");
               if (label) setSearchText(label);
+              if (place.formatted_address) onAddressRef.current?.(place.formatted_address);
             } else {
               setStatusMessage("No location details available for that suggestion. Try the Search button.");
             }
@@ -167,6 +174,7 @@ export function LocationPicker({ value, onChange, onCoordsChange, linkFieldShown
         const loc = results[0].geometry.location;
         applyLocation(loc.lat(), loc.lng(), true);
         setStatusMessage(results[0].formatted_address);
+        onAddressRef.current?.(results[0].formatted_address);
       } else {
         setStatusMessage("No results found for that search.");
       }

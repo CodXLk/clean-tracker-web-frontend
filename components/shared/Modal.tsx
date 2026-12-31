@@ -57,6 +57,8 @@ export function Modal({
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      // React bubbles events through portals, so a form in here would also submit the form it was opened from.
+      onSubmit={(e) => e.stopPropagation()}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
