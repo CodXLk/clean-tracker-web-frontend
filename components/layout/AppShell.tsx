@@ -12,10 +12,11 @@ import { UserAvatar } from "@/components/shared/UserAvatar";
 import { WithSantaHat } from "@/components/seasonal/SantaHat";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { AssignmentAlertsModal } from "@/features/assignment-approvals/components/AssignmentAlertsModal";
-import { useIsChristmas } from "@/lib/seasonal/christmas";
+import { useSeason } from "@/lib/seasonal/useSeasonalEffects";
 
-// Fetched only when rendered (December), so it adds nothing to the bundle the rest of the year.
+// Fetched only when rendered (in season and switched on), so they add nothing to the bundle the rest of the year.
 const ChristmasIntro = dynamic(() => import("@/components/seasonal/ChristmasIntro"), { ssr: false });
+const NewYearIntro = dynamic(() => import("@/components/seasonal/NewYearIntro"), { ssr: false });
 
 const MANAGEMENT_ROLES = new Set(["SUPER_ADMIN", "COMPANY_ADMIN", "CLIENT_SERVICE_MANAGER"]);
 
@@ -39,7 +40,8 @@ export function AppShell({ children }: AppShellProps) {
   const useDrawerNav = useIsDrawerNav();
   const me = useMe().data;
   const isManagement = MANAGEMENT_ROLES.has(me?.role ?? "");
-  const christmas = useIsChristmas();
+  const christmas = useSeason("christmas");
+  const newYear = useSeason("newYear");
 
   return (
     <div className="min-h-screen bg-surface-muted">
@@ -101,6 +103,7 @@ export function AppShell({ children }: AppShellProps) {
 
       <AssignmentAlertsModal enabled={isManagement} />
       {christmas && <ChristmasIntro />}
+      {newYear && <NewYearIntro />}
     </div>
   );
 }

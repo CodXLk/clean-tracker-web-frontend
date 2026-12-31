@@ -23,6 +23,7 @@ import {
   PackageCheck,
   Receipt,
   Repeat,
+  Settings,
   User,
   Users,
   UsersRound,
@@ -39,7 +40,7 @@ import { useLogout } from "@/features/auth/hooks/useAuth";
 import { useClientPortalSites } from "@/features/user-management/hooks/useSites";
 import { useUIStore } from "@/store/ui.store";
 import { ROLE_LABELS } from "@/features/users/schemas/user.schema";
-import { SUPERVISOR_ALLOWED_HREFS } from "@/lib/auth/roles";
+import { SETTINGS_HREF, SUPERVISOR_ALLOWED_HREFS } from "@/lib/auth/roles";
 
 interface NavChild {
   label: string;
@@ -123,6 +124,11 @@ const ADMIN_NAV_ITEMS: NavItemConfig[] = ADMIN_ORDERED_HREFS
   .map((href) => NAV_ITEMS.find((item) => item.href === href))
   .filter((item): item is NavItemConfig => Boolean(item));
 
+/** App-wide settings are for super admins only (proxy.ts blocks the route for everyone else). */
+const SUPER_ADMIN_NAV_ITEMS: NavItemConfig[] = ADMIN_NAV_ITEMS.flatMap((item) =>
+  item.href === "/dashboard/profile" ? [{ label: "Settings", href: SETTINGS_HREF, icon: Settings }, item] : [item],
+);
+
 /** Supervisors get a fixed subset of the Admin Panel — kept in sync with proxy.ts,
  *  which also enforces this at the route level (see SUPERVISOR_ALLOWED_HREFS). */
 const SUPERVISOR_HREFS = new Set<string>(SUPERVISOR_ALLOWED_HREFS);
@@ -170,7 +176,8 @@ function useVisibleNavItems(): NavItemConfig[] {
   const hasClientPortal = (portalSites.data?.length ?? 0) > 0;
 
   if (me?.role === "CLEANER") return CLEANER_NAV_ITEMS;
-  if (me?.role === "SUPER_ADMIN" || me?.role === "COMPANY_ADMIN") return ADMIN_NAV_ITEMS;
+  if (me?.role === "SUPER_ADMIN") return SUPER_ADMIN_NAV_ITEMS;
+  if (me?.role === "COMPANY_ADMIN") return ADMIN_NAV_ITEMS;
   if (me?.role === "CLIENT") return hasClientPortal ? CLIENT_NAV_ITEMS_WITH_PORTAL : CLIENT_NAV_ITEMS;
   if (me?.role === "SUPERVISOR") return SUPERVISOR_NAV_ITEMS;
   // Until the role is known, show nothing rather than flashing a wrong list (e.g. "Home").
@@ -214,6 +221,7 @@ const SECTION_TITLES: ReadonlyArray<readonly [string, string]> = [
   ["/admin/client-invoices", "Invoices"],
   ["/admin/notifications", "Notifications"],
   ["/admin/announcements", "Announcements"],
+  [SETTINGS_HREF, "Settings"],
   ["/dashboard/announcements", "Announcements"],
   ["/dashboard/tasks", "Tasks"],
   ["/dashboard/inspections", "Inspections"],

@@ -47,6 +47,17 @@ export function isReportsRoute(pathname: string): boolean {
   return pathname === REPORTS_HREF || pathname.startsWith(`${REPORTS_HREF}/`);
 }
 
+/** App-wide settings are for super admins only (mirrors the API). */
+export const SETTINGS_HREF = "/admin/settings";
+
+export function canManageSettings(role: string | null | undefined): boolean {
+  return role === "SUPER_ADMIN";
+}
+
+export function isSettingsRoute(pathname: string): boolean {
+  return pathname === SETTINGS_HREF || pathname.startsWith(`${SETTINGS_HREF}/`);
+}
+
 /**
  * Reads the (unverified) `role` claim from a JWT payload. Used only for client-side
  * routing decisions — the backend still enforces real authorization on every request.
