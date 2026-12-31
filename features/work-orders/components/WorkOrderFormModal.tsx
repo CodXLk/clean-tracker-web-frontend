@@ -7,6 +7,7 @@ import { TextField } from "@/components/shared/TextField";
 import { TimeField } from "@/components/shared/TimeField";
 import { SearchableSelect, type SelectOption } from "@/features/user-management/components/SearchableSelect";
 import { LocationPicker } from "@/features/user-management/components/LocationPicker";
+import { buildMapsLink, parseLatLngFromUrl } from "@/features/user-management/lib/googleMaps";
 import { useSites } from "@/features/user-management/hooks/useSites";
 import {
   SITE_TYPE_LABELS,
@@ -15,15 +16,21 @@ import {
 import { useClientCompanies } from "@/features/user-management/hooks/useClientCompanies";
 import { useMe } from "@/features/auth/hooks/useMe";
 import { COMPANY_MANAGER_ROLES } from "@/features/users/lib/permissions";
+import { useClientBreakdown } from "@/features/work-orders/hooks/useClientBreakdown";
+import { useWorkOrderBilling } from "@/features/work-orders/hooks/useWorkOrderBilling";
+import {
+  breakdownProblem,
+  canManageWorkOrderBilling,
+  formatAud,
+  leftToAssign,
+  parseAmount,
+} from "@/features/work-orders/lib/billing";
 import { useClients } from "@/features/user-management/hooks/useClients";
 import { getErrorMessage } from "@/features/users/hooks/useCreateUser";
 import { useCertificateTypes } from "@/features/users/hooks/useCertificateTypes";
 import { AddCertificateTypeButton } from "@/features/users/components/AddCertificateTypeButton";
 import { MANDATORY_CERTIFICATE_KEYS, isMandatoryCertificate } from "@/features/users/schemas/document.schema";
-import {
-  useOutsourceCompanies,
-  useCreateOutsourceCompany,
-} from "@/features/outsource/hooks/useOutsourceCompanies";
+import { useOutsourceCompanies } from "@/features/outsource/hooks/useOutsourceCompanies";
 import {
   useCreateWorkOrder,
   useUpdateWorkOrder,
@@ -33,16 +40,23 @@ import {
   useNextPoId,
 } from "@/features/work-orders/hooks/useWorkOrders";
 import type { WorkOrder } from "@/features/work-orders/schemas/workOrder.schema";
+import { outsourceDraft, outsourceInput, outsourceProblem } from "@/features/work-orders/lib/outsource";
 import {
   WORK_ORDER_PRICE_TYPE_LABELS,
   WORK_ORDER_PRICE_TYPE_VALUES,
   type WorkOrderPriceType,
 } from "@/features/work-orders/schemas/workOrder.schema";
+import { CollapsibleSection } from "./CollapsibleSection";
+import { OutsourceFields } from "./OutsourceFields";
+import { BreakdownCheck, Notice, RemovedAmounts, TaskAmounts } from "./WorkOrderBillingModal";
+import { WorkOrderSharesSection } from "./WorkOrderSharesPanel";
 
 /** Browser URL for a stored work-order photo. */
 function photoUrl(photoId: string): string {
   return `/api/work-orders/photos/${photoId}`;
 }
+
+const SAVE_CLEANING_FIRST = "Save the work order first: the cleaning allocated amount has changed.";
 
 // Picker values for a client company / contact typed in and created with the work order.
 const NEW_COMPANY = "__new-client-company__";
@@ -62,6 +76,12 @@ function windowInfo(start?: string, end?: string): { overnight: boolean; duratio
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return { overnight, duration: `${h}h${m ? ` ${m}m` : ""}` };
+}
+
+/** The map link shown for a work order's site: its pin when it has one, else the link someone pasted. */
+function siteMapsLink(location: WorkOrder["location"]): string {
+  if (location?.latitude != null && location.longitude != null) return buildMapsLink(location.latitude, location.longitude);
+  return location?.mapsLink ?? "";
 }
 
 interface WorkOrderFormModalProps {
@@ -84,6 +104,10 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
   const me = useMe();
   // Client pricing is company-admin/super-admin only.
   const canViewPricing = !!me.data && COMPANY_MANAGER_ROLES.has(me.data.role);
+  const canViewClientAmount = canManageWorkOrderBilling(me.data?.role);
+  const clientBilling = useWorkOrderBilling(open && canViewClientAmount ? workOrder?.id : undefined);
+  // Its amounts must add up to the client amount.
+  const breakdown = useClientBreakdown(clientBilling.data);
 
   const [poId, setPoId] = useState(workOrder?.poId ?? "");
   // New work orders get the next PW-number prefilled; staff can replace it with the client's own PO.
@@ -118,16 +142,29 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
   const [description, setDescription] = useState(workOrder?.description ?? "");
   // Edit-mode site rename (the work order's site can't be swapped, only renamed).
   const [editSiteName, setEditSiteName] = useState<string>(workOrder?.siteName ?? "");
+  const savedMapsLink = siteMapsLink(workOrder?.location);
+  const savedAddress = workOrder?.location?.address ?? "";
+  const [editMapsLink, setEditMapsLink] = useState(savedMapsLink);
+  const [editAddress, setEditAddress] = useState(savedAddress);
+  const locationChanged = editMapsLink.trim() !== savedMapsLink;
+  const addressChanged = editAddress.trim() !== savedAddress;
   const [numberOfCleaners, setNumberOfCleaners] = useState(workOrder?.numberOfCleaners ?? 1);
   const [numberOfSupervisors, setNumberOfSupervisors] = useState(workOrder?.numberOfSupervisors ?? 1);
   // Optional first day tasks may be scheduled on.
   const [startDate, setStartDate] = useState<string>(workOrder?.startDate ? workOrder.startDate.slice(0, 10) : "");
   const [startTime, setStartTime] = useState<string>(workOrder?.startTime ? workOrder.startTime.slice(0, 5) : "");
   const [endTime, setEndTime] = useState<string>(workOrder?.endTime ? workOrder.endTime.slice(0, 5) : "");
-  const [priceType, setPriceType] = useState<WorkOrderPriceType>(workOrder?.priceType ?? "TOTAL_AMOUNT");
-  const [priceAmount, setPriceAmount] = useState<string>(
-    workOrder?.priceAmount != null ? String(workOrder.priceAmount) : "",
-  );
+  // Until it's edited here, the client amount follows the latest saved one, which "Client amount" can also change.
+  const savedPriceType = (clientBilling.data ? clientBilling.data.priceType : workOrder?.priceType) ?? "TOTAL_AMOUNT";
+  const savedPrice = (clientBilling.data ? clientBilling.data.clientAmount : workOrder?.priceAmount) ?? null;
+  const [editedPriceType, setPriceType] = useState<WorkOrderPriceType | null>(null);
+  const [editedPrice, setPriceAmount] = useState<string | null>(null);
+  const priceType = editedPriceType ?? savedPriceType;
+  const priceAmount = editedPrice ?? (savedPrice != null ? String(savedPrice) : "");
+  const hourly = priceType === "RATE_PER_HOUR";
+  const clientTotal = hourly ? null : parseAmount(priceAmount);
+  const priceChanged = priceType !== savedPriceType || parseAmount(priceAmount) !== savedPrice;
+  const left = leftToAssign(clientTotal || 0, breakdown.amounts);
   const [cleaningAllocatedType, setCleaningAllocatedType] = useState<WorkOrderPriceType>(
     workOrder?.cleaningAllocatedType ?? "TOTAL_AMOUNT",
   );
@@ -153,12 +190,7 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
   const replacementPhotoId = useRef<string | null>(null);
   const [replacingPhoto, setReplacingPhoto] = useState(false);
 
-  // Outsource (create-time only): provisions an outsource project on the work order's site.
-  const [outsourceEnabled, setOutsourceEnabled] = useState(false);
-  const [outCleaners, setOutCleaners] = useState(1);
-  const [outSupervisors, setOutSupervisors] = useState(1);
-  const [outCompanyId, setOutCompanyId] = useState("");
-  const [newCompanyName, setNewCompanyName] = useState("");
+  const [outsource, setOutsource] = useState(() => outsourceDraft(workOrder));
 
   const pending = (isEdit ? update.isPending : create.isPending) || deletePhoto.isPending || replacingPhoto;
   const mutationError = isEdit ? update.error : create.error;
@@ -168,8 +200,11 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
   const certOptions = useCertificateTypes();
   const companiesQuery = useClientCompanies();
   const clientsQuery = useClients(otClientCompanyId || undefined, { enabled: !!otClientCompanyId });
-  const outsourceCompaniesQuery = useOutsourceCompanies(outsourceEnabled);
-  const createOutsourceCompany = useCreateOutsourceCompany();
+  const outsourceCompaniesQuery = useOutsourceCompanies(outsource.enabled);
+  const currentSite = isEdit ? sitesQuery.data?.find((s) => s.id === workOrder?.siteId) : undefined;
+  const cleaningChanged =
+    (cleaningAllocatedAmount.trim() ? Number(cleaningAllocatedAmount) : null) !== (workOrder?.cleaningAllocatedAmount ?? null) ||
+    (!!cleaningAllocatedAmount.trim() && cleaningAllocatedType !== workOrder?.cleaningAllocatedType);
   // One-time sites belong to their own work order and can't be reused — only regular sites and
   // reusable work order sites are offered (plus the current site when editing).
   const siteOptions: SelectOption[] = useMemo(
@@ -371,11 +406,20 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
     } else if (!siteId) {
       return "Select a site.";
     }
+    if (isEdit && locationChanged && workOrder?.location?.latitude != null && !parseLatLngFromUrl(editMapsLink)) {
+      return "Pick the new location on the map, or paste a full Google Maps link. Short links don't show the exact place.";
+    }
+    if (!hourly && breakdown.priced > 0 && (breakdown.changed || priceChanged)) {
+      const problem = breakdownProblem(clientTotal, breakdown.amounts);
+      if (problem) return `Breakdown by task: ${problem}`;
+    }
     if (priceAmount.trim()) {
       const price = Number(priceAmount);
       if (Number.isNaN(price) || price < 0) return "Enter a valid price (0 or more).";
     }
-    if (cleaningAllocatedAmount.trim()) {
+    const outsourcing = outsourceProblem(outsource, outsourceCompaniesQuery.data?.find((c) => c.id === outsource.companyId)?.email);
+    if (outsourcing) return outsourcing;
+    if (!outsource.enabled && cleaningAllocatedAmount.trim()) {
       const allocated = Number(cleaningAllocatedAmount);
       if (Number.isNaN(allocated) || allocated < 0) return "Enter a valid cleaning allocated amount (0 or more).";
     }
@@ -398,7 +442,7 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
     const trimmedPo = poId.trim();
 
     const parsedPrice = priceAmount.trim() ? Number(priceAmount) : undefined;
-    const parsedAllocated = cleaningAllocatedAmount.trim() ? Number(cleaningAllocatedAmount) : undefined;
+    const parsedAllocated = !outsource.enabled && cleaningAllocatedAmount.trim() ? Number(cleaningAllocatedAmount) : undefined;
     const parsedSupervision = supervisionAllocatedAmount.trim() ? Number(supervisionAllocatedAmount) : undefined;
     const pricePayload = {
       priceType: parsedPrice != null ? priceType : undefined,
@@ -415,19 +459,25 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
     };
 
     if (isEdit && workOrder) {
+      const pin = locationChanged ? parseLatLngFromUrl(editMapsLink) : null;
       update.mutate(
         {
           id: workOrder.id,
           input: {
             poId: trimmedPo,
             siteName: editSiteName.trim() || undefined,
+            ...(locationChanged ? { googleMapsLink: editMapsLink.trim() } : {}),
+            ...(pin ? { latitude: pin.lat, longitude: pin.lng } : {}),
+            ...(addressChanged ? { streetAddress: editAddress.trim() } : {}),
             description: description.trim() || undefined,
             numberOfCleaners,
             numberOfSupervisors,
             ...pricePayload,
+            ...breakdown.payload(priceChanged, hourly),
             ...timePayload,
             requiredCertificatesAllWorkers: certsAll,
             requiredCertificatesAnyWorker: certsAny,
+            ...outsourceInput(outsource, workOrder),
             status: workOrder.status,
           },
         },
@@ -497,14 +547,7 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
         ...timePayload,
         requiredCertificatesAllWorkers: certsAll,
         requiredCertificatesAnyWorker: certsAny,
-        ...(outsourceEnabled
-          ? {
-              outsourceEnabled: true,
-              numberOfOutsourceCleaners: outCleaners,
-              numberOfOutsourceSupervisors: outSupervisors,
-              outsourceCompanyId: outCompanyId || undefined,
-            }
-          : {}),
+        ...outsourceInput(outsource),
       },
       {
         onSuccess: async (created) => {
@@ -561,13 +604,48 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
           </label>
 
           {isEdit ? (
-            <TextField
-              label="Site name"
-              name="wo-edit-site-name"
-              value={editSiteName}
-              onChange={(e) => setEditSiteName(e.target.value)}
-              placeholder="Site name"
-            />
+            <>
+              <TextField
+                label="Site name"
+                name="wo-edit-site-name"
+                value={editSiteName}
+                onChange={(e) => setEditSiteName(e.target.value)}
+                placeholder="Site name"
+              />
+              <TextField
+                label="Site address (optional)"
+                name="wo-edit-address"
+                value={editAddress}
+                maxLength={1024}
+                onChange={(e) => setEditAddress(e.target.value)}
+                placeholder="e.g. 549 Morris Road, Truganina VIC 3029"
+                hint="Printed on quotations and invoices."
+              />
+              <CollapsibleSection
+                title="Location on the map"
+                summary={locationChanged ? "Changed, not saved yet" : savedMapsLink ? "Set" : "Not set"}
+              >
+                <div className="flex flex-col gap-3">
+                  <TextField
+                    label="Google Maps location link"
+                    name="wo-edit-maps"
+                    value={editMapsLink}
+                    maxLength={2048}
+                    onChange={(e) => setEditMapsLink(e.target.value)}
+                    placeholder="Paste a Google Maps URL or pick on the map"
+                  />
+                  <LocationPicker value={editMapsLink} onChange={setEditMapsLink} onAddressFound={setEditAddress} />
+                </div>
+              </CollapsibleSection>
+              {locationChanged && !addressChanged && savedAddress && (
+                <Notice tone="info">The location has changed. Check the site address still matches it.</Notice>
+              )}
+              {(locationChanged || addressChanged) && currentSite && !currentSite.oneTimeSite && (
+                <Notice tone="info">
+                  {currentSite.name} is a regular site, so its new address and location also apply to its other work.
+                </Notice>
+              )}
+            </>
           ) : (
             <>
               <div className="flex flex-wrap gap-2">
@@ -706,10 +784,11 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
                           setOtLatitude(coords.lat);
                           setOtLongitude(coords.lng);
                         }}
+                        onAddressFound={(address) => setOtStreetAddress((typed) => typed || address)}
                       />
                     </div>
                     <TextField
-                      label="Street address"
+                      label="Site address (optional)"
                       name="wo-ot-address"
                       value={otStreetAddress}
                       onChange={(e) => setOtStreetAddress(e.target.value)}
@@ -754,14 +833,16 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <TextField
-            label="Cleaners"
-            name="wo-cleaners"
-            type="number"
-            min={0}
-            value={numberOfCleaners}
-            onChange={(e) => setNumberOfCleaners(Math.max(0, Number(e.target.value) || 0))}
-          />
+          {!outsource.enabled && (
+            <TextField
+              label="Cleaners"
+              name="wo-cleaners"
+              type="number"
+              min={0}
+              value={numberOfCleaners}
+              onChange={(e) => setNumberOfCleaners(Math.max(0, Number(e.target.value) || 0))}
+            />
+          )}
           <TextField
             label="Supervisors"
             name="wo-supervisors"
@@ -816,7 +897,9 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
           </p>
         </div>
 
-        {canViewPricing && (
+        <OutsourceFields value={outsource} onChange={setOutsource} workOrder={workOrder} />
+
+        {canViewClientAmount && (
         <div className="flex flex-col gap-4">
           <span className="text-sm font-medium text-on-surface">Price</span>
 
@@ -848,10 +931,59 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
               value={priceAmount}
               onChange={(e) => setPriceAmount(e.target.value)}
               placeholder={priceType === "RATE_PER_HOUR" ? "e.g. 50.00" : "e.g. 250.00"}
+              hint="Excluding GST. 10% GST is added on quotations and invoices."
             />
+            {!isEdit && (
+              <p className="text-xs text-grey-600">Once this work order has tasks, you can also give each task its own amount here.</p>
+            )}
+            {isEdit && clientBilling.isError && (
+              <p role="alert" className="text-xs font-medium text-error">
+                The breakdown by task couldn&apos;t be loaded: {getErrorMessage(clientBilling.error)}
+              </p>
+            )}
+            {hourly && breakdown.saved && (
+              <Notice>An hourly rate can&apos;t be broken down by task. Saving removes the breakdown.</Notice>
+            )}
+            {!hourly && (breakdown.tasks.length > 0 || breakdown.saved) && (
+              <CollapsibleSection
+                title="Breakdown by task"
+                summary={
+                  breakdown.priced === 0
+                    ? "Optional"
+                    : left === 0
+                      ? "Matches the client amount"
+                      : left > 0
+                        ? `${formatAud(left)} left to assign`
+                        : `${formatAud(-left)} over the client amount`
+                }
+              >
+                <div className="flex flex-col gap-4">
+                  {!!clientBilling.data?.removed.length && <RemovedAmounts removed={clientBilling.data.removed} />}
+                  {breakdown.tasks.length > 0 && (
+                    <TaskAmounts tasks={breakdown.tasks} values={breakdown.values} amounts={breakdown.amounts} onChange={breakdown.setAmount} />
+                  )}
+                  {breakdown.priced > 0 && (
+                    <BreakdownCheck clientAmount={clientTotal} amounts={breakdown.amounts} onUseSum={setPriceAmount} />
+                  )}
+                  {(breakdown.priced > 0 || (breakdown.saved && !breakdown.changed)) && (
+                    <button
+                      type="button"
+                      onClick={breakdown.clear}
+                      className="self-start rounded-lg border border-grey-300 px-3 py-1.5 text-xs font-medium text-on-surface transition-colors hover:bg-grey-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      Remove breakdown, use one amount
+                    </button>
+                  )}
+                </div>
+              </CollapsibleSection>
+            )}
           </div>
 
+          {!canViewPricing && workOrder && !outsource.enabled && <WorkOrderSharesSection workOrder={currentWorkOrder.data ?? workOrder} />}
+          {canViewPricing && (
+          <>
           {/* Cleaning allocated amount — total price or hourly rate, priced independently */}
+          {!outsource.enabled && (
           <div className="flex flex-col gap-2 rounded-xl border border-grey-200 bg-grey-50/60 p-3.5">
             <span className="text-sm font-medium text-on-surface">Cleaning allocated amount</span>
             <div className="flex flex-wrap gap-2">
@@ -884,7 +1016,11 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
               onChange={(e) => setCleaningAllocatedAmount(e.target.value)}
               placeholder={cleaningAllocatedType === "RATE_PER_HOUR" ? "e.g. 25.00" : "e.g. 300.00"}
             />
+            {workOrder && (
+              <WorkOrderSharesSection workOrder={currentWorkOrder.data ?? workOrder} blocked={cleaningChanged ? SAVE_CLEANING_FIRST : undefined} />
+            )}
           </div>
+          )}
 
           {/* Supervisor allocated amount — what supervisors are paid on this work order (invoices) */}
           <div className="flex flex-col gap-2 rounded-xl border border-grey-200 bg-grey-50/60 p-3.5">
@@ -925,6 +1061,8 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
             The client amount is what you charge; the cleaning and supervisor amounts are what you allocate to the
             cleaners and supervisors (used on their invoices). Each can be a total price or an hourly rate, independently.
           </p>
+          </>
+          )}
         </div>
         )}
 
@@ -1093,90 +1231,6 @@ export function WorkOrderFormModal({ open, onClose, workOrder, onCreated, onUpda
             <AddCertificateTypeButton onCreated={(key) => toggleCert(key, "any")} />
           </div>
         </div>
-
-        {/* Outsource (create-time only) */}
-        {!isEdit && (
-          <div className="flex flex-col gap-3 rounded-xl border border-grey-200 p-3">
-            <label className="flex items-center gap-2 text-sm font-medium text-on-surface">
-              <input
-                type="checkbox"
-                checked={outsourceEnabled}
-                onChange={(e) => setOutsourceEnabled(e.target.checked)}
-              />
-              Enable outsource for this work order
-            </label>
-            {outsourceEnabled && (
-              <div className="flex flex-col gap-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1 text-sm">
-                    <span className="text-xs font-medium text-grey-600">Outsource cleaners</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={outCleaners}
-                      onChange={(e) => setOutCleaners(Number(e.target.value))}
-                      className="h-11 rounded-xl border border-grey-300 px-3 text-sm outline-none focus:border-primary"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-sm">
-                    <span className="text-xs font-medium text-grey-600">Outsource supervisors</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={outSupervisors}
-                      onChange={(e) => setOutSupervisors(Number(e.target.value))}
-                      className="h-11 rounded-xl border border-grey-300 px-3 text-sm outline-none focus:border-primary"
-                    />
-                  </label>
-                </div>
-                <label className="flex flex-col gap-1 text-sm">
-                  <span className="text-xs font-medium text-grey-600">Outsource company</span>
-                  <select
-                    value={outCompanyId}
-                    onChange={(e) => setOutCompanyId(e.target.value)}
-                    className="h-11 rounded-xl border border-grey-300 bg-white px-3 text-sm outline-none focus:border-primary"
-                  >
-                    <option value="">Select a company…</option>
-                    {(outsourceCompaniesQuery.data ?? []).map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                </label>
-                <div className="flex items-end gap-2">
-                  <label className="flex flex-1 flex-col gap-1 text-sm">
-                    <span className="text-xs font-medium text-grey-600">Add a new company</span>
-                    <input
-                      value={newCompanyName}
-                      onChange={(e) => setNewCompanyName(e.target.value)}
-                      placeholder="Company name"
-                      className="h-11 rounded-xl border border-grey-300 px-3 text-sm outline-none focus:border-primary"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={!newCompanyName.trim() || createOutsourceCompany.isPending}
-                    onClick={() =>
-                      createOutsourceCompany.mutate(
-                        { name: newCompanyName.trim() },
-                        {
-                          onSuccess: (company) => {
-                            setOutCompanyId(company.id);
-                            setNewCompanyName("");
-                          },
-                        },
-                      )
-                    }
-                    className="h-11 shrink-0 rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
 
         {(formError || isError) && (
           <p className="text-sm font-medium text-error">

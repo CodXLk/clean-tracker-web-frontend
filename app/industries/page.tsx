@@ -19,7 +19,7 @@ import teamPhoto from "@/public/images/marketing/industries/industries-team.webp
 export const metadata: Metadata = {
     title: "Industries We Serve",
     description:
-        "Commercial cleaning for offices, healthcare, education, logistics, retail, hospitality, aged care and more across Australia, planned around each sector's needs.",
+        "Commercial cleaning for offices, medical centres, childcare, education, logistics, retail, aged care and more across Australia, planned around each sector's needs.",
     alternates: { canonical: "/industries" },
 };
 
@@ -103,12 +103,12 @@ export default async function IndustriesPage() {
                     </div>
 
                     <nav aria-label="Jump to an industry" className="relative mx-auto max-w-[1368px] pb-10 sm:px-8 lg:pb-12">
-                        <ul className="flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:flex-wrap sm:px-0 lg:grid lg:grid-cols-5 [&::-webkit-scrollbar]:hidden">
+                        <ul className="flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:flex-wrap sm:px-0 lg:grid lg:grid-cols-4 xl:grid-cols-6 [&::-webkit-scrollbar]:hidden">
                             {INDUSTRIES.map(({ slug, name, icon: Icon }) => (
                                 <li key={slug} className="shrink-0">
                                     <a
                                         href={`#${slug}`}
-                                        className="inline-flex h-11 items-center gap-2 rounded-full border border-line-2 bg-white px-4 text-sm whitespace-nowrap lg:w-full lg:justify-center lg:gap-1.5 lg:px-2 lg:text-[13px] xl:gap-2 xl:px-4 xl:text-sm font-medium text-ink transition-colors hover:border-brand-2 hover:text-brand-2"
+                                        className="inline-flex h-11 items-center gap-2 rounded-full border border-line-2 bg-white px-4 text-sm font-medium whitespace-nowrap text-ink lg:w-full lg:justify-center lg:gap-1.5 lg:px-2 lg:text-[13px] transition-colors hover:border-brand-2 hover:text-brand-2"
                                     >
                                         <Icon size={16} className="shrink-0 text-brand-2" aria-hidden="true" />
                                         {name}
@@ -130,23 +130,23 @@ export default async function IndustriesPage() {
                         </p>
                     </div>
 
-                    {/* 10 sectors + a double-width quote card = 12 cells, so the 3-column grid always closes evenly. */}
+                    {/* 12 sectors fill both the 2- and 3-column grids evenly; the quote card then takes a full row. */}
                     <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
                         {INDUSTRIES.map((industry, i) => (
                             <li key={industry.slug} id={industry.slug} className="scroll-mt-28" data-reveal style={revealDelay((i % 3) * 100)}>
                                 <IndustryCard industry={industry} photo={photos[industry.slug]} />
                             </li>
                         ))}
-                        <li className="sm:col-span-2" data-reveal>
-                            <div className="relative flex h-full flex-col justify-between gap-10 overflow-hidden rounded-3xl bg-ink p-7 text-white sm:p-10">
+                        <li className="sm:col-span-2 lg:col-span-3" data-reveal>
+                            <div className="relative flex h-full flex-col justify-between gap-10 overflow-hidden rounded-3xl bg-ink p-7 text-white sm:p-10 lg:min-h-[360px]">
                                 <div className="absolute inset-y-0 right-0 hidden w-[48%] lg:block">
                                     <Image
                                         src={teamPhoto}
                                         alt="Primeway cleaners preparing their equipment"
                                         fill
                                         placeholder="blur"
-                                        sizes="(min-width: 1368px) 410px, 31vw"
-                                        className="object-cover object-[50%_30%]"
+                                        sizes="(min-width: 1368px) 630px, 46vw"
+                                        className="object-cover object-[50%_16%]"
                                     />
                                     <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-ink via-transparent via-45% to-transparent" />
                                 </div>

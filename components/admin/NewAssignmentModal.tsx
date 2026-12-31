@@ -1583,6 +1583,7 @@ export function NewAssignmentModal({
     setValue,
     getValues,
     reset,
+    clearErrors,
     formState: { errors, isDirty },
   } = methods;
 
@@ -1706,6 +1707,8 @@ export function NewAssignmentModal({
         (g) => g.floorId === loc.floorId && sameAreas(g.areaIds ?? []) && (g.areaGroupId ?? undefined) === loc.areaGroupId,
       );
       if (i < 0) i = all.findIndex((g) => (g.tasks?.length ?? 0) === 0);
+      // Errors from an earlier save attempt no longer apply; saving checks everything again.
+      clearErrors("groups");
       if (i < 0) {
         appendGroup({ ...emptyGroup(loc.floorId, "", "", loc.areaIds, loc.areaGroupId), tasks }, { shouldFocus: false });
         return;
@@ -1715,7 +1718,7 @@ export function NewAssignmentModal({
       setValue(`groups.${i}.areaGroupId`, loc.areaGroupId);
       setValue(`groups.${i}.tasks`, [...(all[i].tasks ?? []), ...tasks], { shouldDirty: true });
     },
-    [getValues, setValue, appendGroup],
+    [getValues, setValue, appendGroup, clearErrors],
   );
 
   // A location whose last task was deleted is dropped (one empty location is kept as the base).

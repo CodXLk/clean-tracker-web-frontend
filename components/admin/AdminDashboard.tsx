@@ -10,13 +10,10 @@ import {
   ArrowRight,
   Building2,
   CalendarCheck2,
-  ChevronRight,
   CircleAlert,
   Clock,
   Loader2,
   MapPin,
-  Moon,
-  MoveRight,
   PauseCircle,
   RefreshCw,
   Search,
@@ -34,23 +31,11 @@ import { useComplaints } from "@/features/complaints/hooks/useComplaints";
 import type { Complaint } from "@/features/complaints/schemas/complaint.schema";
 import { useSiteDays } from "@/features/live-dashboard/hooks/useSiteDays";
 import { ScheduleCellDetailModal } from "@/features/live-dashboard/components/ScheduleCellDetailModal";
+import { SiteBoard } from "@/features/live-dashboard/components/SiteBoard";
 import { LiveDot } from "@/features/live-dashboard/components/SiteDayDetails";
-import type { SiteDay, SiteDayPerson, SiteDayStatus } from "@/features/live-dashboard/schemas/siteDay.schema";
-import {
-  PERSON_STATUS_META,
-  SITE_DAY_STATUS_META,
-  cleaningBucket,
-  crossesMidnight,
-  formatInstantOn,
-  formatLocalTime,
-  formatMinutes,
-  formatWindow,
-  inspectionBucket,
-  isLateStart,
-  minutesSince,
-  openPause,
-  weekdayShort,
-} from "@/features/live-dashboard/lib/siteDayStatus";
+import type { SiteDay } from "@/features/live-dashboard/schemas/siteDay.schema";
+import { cleaningOrder } from "@/features/live-dashboard/lib/siteBoard";
+import { cleaningBucket, inspectionBucket, isLateStart, minutesSince } from "@/features/live-dashboard/lib/siteDayStatus";
 import { formatDayHeading, todayISODate } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 
@@ -135,143 +120,6 @@ export function PanelLink({ href, children }: { href: string; children: ReactNod
   );
 }
 
-function StatusBadge({ status, label }: { status: SiteDayStatus; label?: string }) {
-  const meta = SITE_DAY_STATUS_META[status];
-  return (
-    <span
-      title={meta.description}
-      className={cn(
-        "inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium",
-        meta.cls,
-      )}
-    >
-      {meta.live && <LiveDot />}
-      <span className="truncate">{label ?? meta.label}</span>
-    </span>
-  );
-}
-
-export function FilterChips<T extends string>({ options, value, onChange }: {
-  options: { id: T; label: string; count: number }[];
-  value: T;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-1.5" role="tablist">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          role="tab"
-          aria-selected={value === o.id}
-          onClick={() => onChange(o.id)}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-            value === o.id
-              ? "border-primary bg-primary text-white shadow-sm shadow-primary/25"
-              : "border-grey-200 bg-white text-grey-600 hover:border-primary/40 hover:bg-primary/5 hover:text-primary-variant",
-          )}
-        >
-          {o.label}
-          <span
-            className={cn(
-              "rounded-full px-1.5 text-xs font-semibold",
-              value === o.id ? "bg-white/25 text-white" : "bg-primary/10 text-primary-variant",
-            )}
-          >
-            {o.count}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function PersonChip({ person, href, tz, date }: { person: SiteDayPerson; href: string; tz?: string | null; date: string }) {
-  const meta = PERSON_STATUS_META[person.status];
-  const pausedAt = openPause(person);
-  return (
-    <Link
-      href={href}
-      onClick={(e) => e.stopPropagation()}
-      title={`${person.name} — ${meta.label}${pausedAt ? ` since ${formatInstantOn(pausedAt, tz, date)}` : ""}${person.expected ? "" : " (not on the schedule)"}`}
-      className={cn(
-        "inline-flex max-w-[12rem] items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-[filter] hover:brightness-95",
-        meta.cls,
-      )}
-    >
-      {person.status === "IN_PROGRESS" && <LiveDot />}
-      {person.status === "PAUSED" && <PauseCircle size={12} aria-hidden="true" />}
-      <span className="truncate">{person.name}</span>
-      {person.forgotCheckout && <AlarmClockOff size={12} className="shrink-0 text-red-600" aria-label="Forgot check-out" />}
-      {person.forcedCheckout && <CircleAlert size={12} className="shrink-0 text-rose-600" aria-label="Forced check-out" />}
-    </Link>
-  );
-}
-
-function People({ people, hrefOf, tz, date, empty }: {
-  people: SiteDayPerson[];
-  hrefOf: (id: string) => string;
-  tz?: string | null;
-  date: string;
-  empty: string;
-}) {
-  if (people.length === 0) return <span className="text-grey-400">{empty}</span>;
-  return (
-    <div className="flex flex-wrap gap-1">
-      {people.map((p) => (
-        <PersonChip key={p.id} person={p} tz={tz} date={date} href={hrefOf(p.id)} />
-      ))}
-    </div>
-  );
-}
-
-function SiteName({ day, today, extra }: { day: SiteDay; today: string; extra?: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <Link
-        href={siteHref(day.siteId)}
-        onClick={(e) => e.stopPropagation()}
-        className="min-w-0 max-w-full truncate font-medium text-on-surface underline-offset-2 hover:underline"
-        title={day.siteName}
-      >
-        {day.siteName}
-      </Link>
-      {day.date !== today && (
-        <span
-          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
-          title={`Overnight shift that started ${weekdayShort(day.date)}`}
-        >
-          <Moon size={11} aria-hidden="true" /> From {weekdayShort(day.date)}
-        </span>
-      )}
-      {extra}
-    </div>
-  );
-}
-
-/** A label/value pair for mobile cards. */
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-grey-500">{label}</p>
-      <div className="truncate text-sm font-medium text-on-surface">{children}</div>
-    </div>
-  );
-}
-
-function TimeText({ iso, tz, date, open, openTone }: {
-  iso?: string | null;
-  tz?: string | null;
-  date: string;
-  open?: boolean;
-  openTone?: string;
-}) {
-  if (iso) return <span className="whitespace-nowrap">{formatInstantOn(iso, tz, date)}</span>;
-  if (open) return <span className={cn("whitespace-nowrap font-medium", openTone)}>On site</span>;
-  return <span className="text-grey-400">—</span>;
-}
-
 /** Click + keyboard props for a card that contains its own links (so it can't be a <button>). */
 export function cardProps(onActivate: () => void, label: string) {
   return {
@@ -292,309 +140,6 @@ export function cardProps(onActivate: () => void, label: string) {
 export function EmptyRows({ text }: { text: string }) {
   return (
     <p className="rounded-xl border border-dashed border-grey-200 px-3 py-8 text-center text-sm text-grey-500">{text}</p>
-  );
-}
-
-function OpenButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      aria-label={label}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-grey-400 transition-colors hover:bg-grey-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-    >
-      <ChevronRight size={18} aria-hidden="true" />
-    </button>
-  );
-}
-
-// ── Cleaning ───────────────────────────────────────────────────────────────────
-
-type CleaningFilter = "all" | "pending" | "inProgress" | "done";
-
-/** Badge for the cleaning list: the cleaning state, then the workflow once cleaning is done. */
-function cleaningBadgeStatus(day: SiteDay): SiteDayStatus {
-  switch (day.cleaningStatus) {
-    case "IN_PROGRESS": return "CLEANING_IN_PROGRESS";
-    case "PAUSED": return "CLEANING_PAUSED";
-    case "INCOMPLETE": return "CLEANING_INCOMPLETE";
-    case "SKIPPED": return "CLEANING_SKIPPED";
-    case "CARRIED_OVER": return "CARRIED_OVER";
-    case "COMPLETED":
-      return day.status === "COMPLETED" || day.status === "INSPECTION_IN_PROGRESS" || day.status === "INSPECTION_PAUSED"
-        ? day.status
-        : "PENDING_INSPECTION";
-    default: return "SCHEDULED";
-  }
-}
-
-function cleaningOrder(day: SiteDay, now: number): number {
-  switch (day.cleaningStatus) {
-    case "PAUSED": return 0;
-    case "IN_PROGRESS": return 1;
-    case "PENDING": return isLateStart(day, now) ? 2 : 3;
-    case "INCOMPLETE": return 4;
-    default: return 5;
-  }
-}
-
-/** Expected start, with where it came from and lateness. */
-function StartInfo({ day, now }: { day: SiteDay; now: number }) {
-  if (!day.expectedStart) return <span className="text-grey-400">—</span>;
-  const late = isLateStart(day, now);
-  const lateBy = late ? minutesSince(day.expectedStartAt, now) : null;
-  const source = day.expectedSource === "SHIFT" ? "Shift" : day.expectedSource === "GENERAL" ? "Cleaning window" : "Tasks";
-  const overnight = crossesMidnight(day.expectedStart, day.expectedEnd);
-  return (
-    <div className="min-w-0" title={`${source} ${formatWindow(day.expectedStart, day.expectedEnd)}`}>
-      <span className={cn("whitespace-nowrap text-on-surface", late && "font-semibold")}>
-        {formatLocalTime(day.expectedStart)}
-      </span>
-      {day.shiftMoved && day.originalStart && (
-        <span className="ml-1.5 text-xs text-grey-400 line-through" title="Shift moved for this day">
-          {formatLocalTime(day.originalStart)}
-        </span>
-      )}
-      <p className="flex items-center gap-1 text-xs text-grey-500">
-        {source}
-        {overnight && <Moon size={11} aria-label="Overnight" />}
-      </p>
-      {late && lateBy != null && (
-        <p className="text-xs font-medium text-ink">No check-in · {formatMinutes(lateBy)} late</p>
-      )}
-    </div>
-  );
-}
-
-function PausedNote({ day, now, tone }: { day: SiteDay; now: number; tone: string }) {
-  const paused = [...day.cleaners, ...day.supervisors].find((p) => p.status === "PAUSED");
-  const at = paused ? openPause(paused) : null;
-  if (!at) return null;
-  return (
-    <p className={cn("mt-1 text-xs", tone)}>
-      Paused {formatInstantOn(at, day.timezone, day.date)} · {formatMinutes(minutesSince(at, now))}
-    </p>
-  );
-}
-
-function CleaningTable({ days, today, now, onOpen }: {
-  days: SiteDay[];
-  today: string;
-  now: number;
-  onOpen: (d: SiteDay) => void;
-}) {
-  const carried = (day: SiteDay) =>
-    day.carriedFrom ? (
-      <span
-        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700"
-        title={`Unfinished ${weekdayShort(day.carriedFrom)} tasks carried over`}
-      >
-        <MoveRight size={11} aria-hidden="true" /> {weekdayShort(day.carriedFrom)} tasks
-      </span>
-    ) : null;
-
-  return (
-    <>
-      {/* Desktop / tablet */}
-      <div className="hidden max-h-[560px] overflow-auto rounded-xl border border-grey-200 md:block">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="sticky top-0 z-10 border-b border-grey-200 bg-grey-50 text-xs uppercase tracking-wide text-grey-500">
-            <tr>
-              <th className={TH}>Site</th>
-              <th className={TH}>Status</th>
-              <th className={TH}>Cleaners</th>
-              <th className={TH}>Start</th>
-              <th className={TH}>Check-in</th>
-              <th className={TH}>Check-out</th>
-              <th className="w-10 px-2 py-3"><span className="sr-only">Details</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-grey-100">
-            {days.map((day) => {
-              const late = isLateStart(day, now);
-              return (
-                <tr
-                  key={`${day.siteId}_${day.date}`}
-                  onClick={() => onOpen(day)}
-                  className={cn("cursor-pointer transition-colors hover:bg-grey-50", late && "bg-red-50/40")}
-                >
-                  <td className={cn(TD, "w-[200px] min-w-[150px] max-w-[220px]")}>
-                    <SiteName day={day} today={today} extra={carried(day)} />
-                  </td>
-                  <td className={TD}>
-                    <StatusBadge status={cleaningBadgeStatus(day)} />
-                    <PausedNote day={day} now={now} tone="text-ink" />
-                  </td>
-                  <td className={cn(TD, "min-w-[180px]")}>
-                    <People people={day.cleaners} hrefOf={cleanerHref} tz={day.timezone} date={day.date} empty="Unassigned" />
-                  </td>
-                  <td className={TD}><StartInfo day={day} now={now} /></td>
-                  <td className={TD}><TimeText iso={day.firstCheckInAt} tz={day.timezone} date={day.date} /></td>
-                  <td className={TD}>
-                    <TimeText iso={day.lastCheckOutAt} tz={day.timezone} date={day.date} open={Boolean(day.firstCheckInAt)} openTone="text-ink" />
-                  </td>
-                  <td className="px-2 py-3"><OpenButton label={`View ${day.siteName} details`} onClick={() => onOpen(day)} /></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Mobile */}
-      <ul className="flex flex-col gap-2 md:hidden">
-        {days.map((day) => (
-          <li key={`${day.siteId}_${day.date}`}>
-            <div
-              {...cardProps(() => onOpen(day), `View ${day.siteName} details`)}
-              className={cn(
-                "flex w-full cursor-pointer flex-col gap-3 rounded-xl border border-grey-200 p-3 text-left transition-colors active:bg-grey-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                isLateStart(day, now) && "border-red-200 bg-red-50/40",
-              )}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 text-sm"><SiteName day={day} today={today} extra={carried(day)} /></div>
-                <StatusBadge status={cleaningBadgeStatus(day)} />
-              </div>
-              <PausedNote day={day} now={now} tone="-mt-2 text-ink" />
-              <People people={day.cleaners} hrefOf={cleanerHref} tz={day.timezone} date={day.date} empty="Unassigned" />
-              <div className="grid grid-cols-3 gap-2 border-t border-grey-100 pt-2.5">
-                <Field label="Start"><StartInfo day={day} now={now} /></Field>
-                <Field label="Check-in"><TimeText iso={day.firstCheckInAt} tz={day.timezone} date={day.date} /></Field>
-                <Field label="Check-out">
-                  <TimeText iso={day.lastCheckOutAt} tz={day.timezone} date={day.date} open={Boolean(day.firstCheckInAt)} openTone="text-ink" />
-                </Field>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-// ── Inspection ─────────────────────────────────────────────────────────────────
-
-type InspectionFilter = "all" | "pending" | "inProgress" | "completed";
-
-function inspectionBadgeStatus(day: SiteDay): SiteDayStatus {
-  switch (day.inspectionStatus) {
-    case "IN_PROGRESS": return "INSPECTION_IN_PROGRESS";
-    case "PAUSED": return "INSPECTION_PAUSED";
-    case "COMPLETED": return "COMPLETED";
-    case "SKIPPED": return "INSPECTION_SKIPPED";
-    default: return "INSPECTION_SCHEDULED";
-  }
-}
-
-function inspectionTimes(day: SiteDay) {
-  const sessions = day.supervisors.flatMap((p) => p.sessions);
-  const ins = sessions.map((s) => s.checkInAt).filter((x): x is string => Boolean(x)).sort();
-  const outs = sessions.map((s) => s.checkOutAt).filter((x): x is string => Boolean(x)).sort();
-  const open = sessions.some((s) => !s.checkOutAt);
-  return { firstIn: ins[0] ?? null, lastOut: open ? null : outs[outs.length - 1] ?? null, open };
-}
-
-function CleaningContext({ day }: { day: SiteDay }) {
-  if (!day.cleaningScheduled) return <span className="text-grey-400">No cleaning</span>;
-  const meta = SITE_DAY_STATUS_META[cleaningBadgeStatus(day)];
-  return (
-    <span className={cn("inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", meta.cls)}>
-      {day.cleaningStatus === "COMPLETED" ? "Cleaned" : meta.label}
-    </span>
-  );
-}
-
-function InspectionTable({ days, today, now, onOpen }: {
-  days: SiteDay[];
-  today: string;
-  now: number;
-  onOpen: (d: SiteDay) => void;
-}) {
-  const unscheduled = (day: SiteDay) =>
-    !day.inspectionScheduled ? (
-      <span
-        className="shrink-0 rounded-full bg-grey-100 px-2 py-0.5 text-xs font-medium text-grey-500"
-        title="A supervisor visited without a scheduled inspection"
-      >
-        Unscheduled
-      </span>
-    ) : null;
-  const label = (s: SiteDayStatus) => (s === "INSPECTION_SCHEDULED" ? "Pending" : undefined);
-
-  return (
-    <>
-      <div className="hidden max-h-[480px] overflow-auto rounded-xl border border-grey-200 md:block">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="sticky top-0 z-10 border-b border-grey-200 bg-grey-50 text-xs uppercase tracking-wide text-grey-500">
-            <tr>
-              <th className={TH}>Site</th>
-              <th className={TH}>Status</th>
-              <th className={TH}>Supervisors</th>
-              <th className={TH}>Check-in</th>
-              <th className={TH}>Check-out</th>
-              <th className={TH}>Cleaning</th>
-              <th className="w-10 px-2 py-3"><span className="sr-only">Details</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-grey-100">
-            {days.map((day) => {
-              const t = inspectionTimes(day);
-              const status = inspectionBadgeStatus(day);
-              return (
-                <tr key={`${day.siteId}_${day.date}`} onClick={() => onOpen(day)} className="cursor-pointer transition-colors hover:bg-grey-50">
-                  <td className={cn(TD, "w-[200px] min-w-[150px] max-w-[220px]")}><SiteName day={day} today={today} extra={unscheduled(day)} /></td>
-                  <td className={TD}>
-                    <StatusBadge status={status} label={label(status)} />
-                    <PausedNote day={{ ...day, cleaners: [] }} now={now} tone="text-ink" />
-                  </td>
-                  <td className={cn(TD, "min-w-[180px]")}>
-                    <People people={day.supervisors} hrefOf={supervisorHref} tz={day.timezone} date={day.date} empty="—" />
-                  </td>
-                  <td className={TD}><TimeText iso={t.firstIn} tz={day.timezone} date={day.date} /></td>
-                  <td className={TD}>
-                    <TimeText iso={t.lastOut} tz={day.timezone} date={day.date} open={Boolean(t.firstIn)} openTone="text-ink" />
-                  </td>
-                  <td className={TD}><CleaningContext day={day} /></td>
-                  <td className="px-2 py-3"><OpenButton label={`View ${day.siteName} details`} onClick={() => onOpen(day)} /></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <ul className="flex flex-col gap-2 md:hidden">
-        {days.map((day) => {
-          const t = inspectionTimes(day);
-          const status = inspectionBadgeStatus(day);
-          return (
-            <li key={`${day.siteId}_${day.date}`}>
-              <div
-                {...cardProps(() => onOpen(day), `View ${day.siteName} details`)}
-                className="flex w-full cursor-pointer flex-col gap-3 rounded-xl border border-grey-200 p-3 text-left transition-colors active:bg-grey-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 text-sm"><SiteName day={day} today={today} extra={unscheduled(day)} /></div>
-                  <StatusBadge status={status} label={label(status)} />
-                </div>
-                <People people={day.supervisors} hrefOf={supervisorHref} tz={day.timezone} date={day.date} empty="No supervisor yet" />
-                <div className="grid grid-cols-3 gap-2 border-t border-grey-100 pt-2.5">
-                  <Field label="Check-in"><TimeText iso={t.firstIn} tz={day.timezone} date={day.date} /></Field>
-                  <Field label="Check-out">
-                    <TimeText iso={t.lastOut} tz={day.timezone} date={day.date} open={Boolean(t.firstIn)} openTone="text-ink" />
-                  </Field>
-                  <Field label="Cleaning"><CleaningContext day={day} /></Field>
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </>
   );
 }
 
@@ -723,8 +268,6 @@ export function AdminDashboard() {
   const occurrencesQuery = useOccurrences({ from, to });
   const complaintsQuery = useComplaints();
 
-  const [cleaningFilter, setCleaningFilter] = useState<CleaningFilter>("all");
-  const [inspectionFilter, setInspectionFilter] = useState<InspectionFilter>("all");
   const [detail, setDetail] = useState<{ siteId: string; date: string } | null>(null);
 
   const currentDays = useMemo(() => (siteDaysQuery.data ?? []).filter((d) => d.current), [siteDaysQuery.data]);
@@ -776,21 +319,6 @@ export function AdminDashboard() {
     }
     return c;
   }, [inspectionDays]);
-
-  const visibleCleaning = useMemo(() => {
-    if (cleaningFilter === "all") return cleaningDays;
-    return cleaningDays.filter((d) => {
-      const b = cleaningBucket(d);
-      if (cleaningFilter === "pending") return b === "pending";
-      if (cleaningFilter === "inProgress") return b === "inProgress" || b === "incomplete";
-      return b === "completed";
-    });
-  }, [cleaningDays, cleaningFilter]);
-
-  const visibleInspection = useMemo(
-    () => (inspectionFilter === "all" ? inspectionDays : inspectionDays.filter((d) => inspectionBucket(d) === inspectionFilter)),
-    [inspectionDays, inspectionFilter],
-  );
 
   const complaints = useMemo(() => complaintsQuery.data?.complaints ?? [], [complaintsQuery.data]);
   const complaintCounts = useMemo(() => {
@@ -882,6 +410,29 @@ export function AdminDashboard() {
 
   return (
     <div className="flex flex-col gap-5">
+      {/* Headline totals */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { href: "/admin/cleaner-management", icon: Users2, bg: "bg-primary/10", fg: "text-ink", value: d.totals.cleaners, label: "Total Cleaners", badge: undefined },
+          { href: "/admin/user-management/sites", icon: Building2, bg: "bg-[#2B7FFF]/10", fg: "text-[#2B7FFF]", value: d.totals.sites, label: "Active Sites", badge: d.totals.workOrderSites != null ? `${d.totals.generalSites} general · ${d.totals.workOrderSites} work order` : undefined },
+          { href: "/admin/users", icon: UserCog, bg: "bg-purple-100", fg: "text-purple-600", value: d.totals.supervisors, label: "Total Supervisors", badge: undefined },
+          {
+            href: `${DASH}?tab=site-schedule`, icon: CalendarCheck2, bg: "bg-[#ED5F25]/10", fg: "text-[#ED5F25]",
+            value: statusLoading ? "…" : cleaningDays.length, label: "Today's Sites",
+            badge: cleaningCounts.inProgress > 0 ? `${cleaningCounts.inProgress} live` : undefined,
+          },
+        ].map((c, i) => (
+          <Link
+            key={c.label}
+            href={c.href}
+            className="dash-fade-up rounded-xl transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:rounded-2xl"
+            style={{ animationDelay: `${i * 50}ms` }}
+          >
+            <AdminStatCard icon={c.icon} iconBg={c.bg} iconColor={c.fg} value={c.value} label={c.label} badge={c.badge} badgeColor="text-ink font-semibold" />
+          </Link>
+        ))}
+      </div>
+
       {/* Today strip */}
       <div className="dash-fade-up flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -906,33 +457,10 @@ export function AdminDashboard() {
         </button>
       </div>
 
-      {/* Headline totals */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { href: "/admin/cleaner-management", icon: Users2, bg: "bg-primary/10", fg: "text-ink", value: d.totals.cleaners, label: "Total Cleaners", badge: undefined },
-          { href: "/admin/users", icon: UserCog, bg: "bg-purple-100", fg: "text-purple-600", value: d.totals.supervisors, label: "Total Supervisors", badge: undefined },
-          { href: "/admin/user-management/sites", icon: Building2, bg: "bg-[#2B7FFF]/10", fg: "text-[#2B7FFF]", value: d.totals.sites, label: "Active Sites", badge: d.totals.workOrderSites != null ? `${d.totals.generalSites} general · ${d.totals.workOrderSites} work order` : undefined },
-          {
-            href: `${DASH}?tab=site-schedule`, icon: CalendarCheck2, bg: "bg-[#ED5F25]/10", fg: "text-[#ED5F25]",
-            value: statusLoading ? "…" : cleaningDays.length, label: "Today's Sites",
-            badge: cleaningCounts.inProgress > 0 ? `${cleaningCounts.inProgress} live` : undefined,
-          },
-        ].map((c, i) => (
-          <Link
-            key={c.label}
-            href={c.href}
-            className="dash-fade-up rounded-xl transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:rounded-2xl"
-            style={{ animationDelay: `${i * 50}ms` }}
-          >
-            <AdminStatCard icon={c.icon} iconBg={c.bg} iconColor={c.fg} value={c.value} label={c.label} badge={c.badge} badgeColor="text-ink font-semibold" />
-          </Link>
-        ))}
-      </div>
-
       {/* Cleaning — today */}
       <Panel
         title="Site cleaning status — today"
-        subtitle="Driven by check-ins: a site stays Scheduled until a cleaner checks in."
+        subtitle="Driven by check-ins: a site stays pending until a cleaner checks in."
         icon={Sparkles}
         delay={100}
         action={<PanelLink href={`${DASH}?tab=site-schedule`}>Site schedule</PanelLink>}
@@ -952,22 +480,12 @@ export function AdminDashboard() {
         </div>
 
         <div className="mt-5 flex min-w-0 flex-col gap-3 border-t border-grey-100 pt-4">
-          <FilterChips<CleaningFilter>
-            value={cleaningFilter}
-            onChange={setCleaningFilter}
-            options={[
-              { id: "all", label: "All", count: cleaningDays.length },
-              { id: "pending", label: "Pending cleaning", count: cleaningCounts.pending },
-              { id: "inProgress", label: "Cleaning in progress", count: cleaningCounts.inProgress + cleaningCounts.incomplete },
-              { id: "done", label: "Cleaning completed", count: cleaningCounts.completed },
-            ]}
-          />
           {statusLoading ? spinner : siteDaysQuery.isError ? (
             <EmptyRows text="Couldn't load today's site status." />
-          ) : visibleCleaning.length === 0 ? (
-            <EmptyRows text={cleaningDays.length === 0 ? "No sites are scheduled for cleaning today." : "No sites match this filter."} />
+          ) : cleaningDays.length === 0 ? (
+            <EmptyRows text="No sites are scheduled for cleaning today." />
           ) : (
-            <CleaningTable days={visibleCleaning} today={today} now={now} onOpen={openDetail} />
+            <SiteBoard kind="cleaning" days={cleaningDays} today={today} now={now} onOpen={openDetail} />
           )}
         </div>
       </Panel>
@@ -995,22 +513,12 @@ export function AdminDashboard() {
         </div>
 
         <div className="mt-5 flex min-w-0 flex-col gap-3 border-t border-grey-100 pt-4">
-          <FilterChips<InspectionFilter>
-            value={inspectionFilter}
-            onChange={setInspectionFilter}
-            options={[
-              { id: "all", label: "All", count: inspectionDays.length },
-              { id: "pending", label: "Inspection pending", count: inspectionCounts.pending },
-              { id: "inProgress", label: "Inspection in progress", count: inspectionCounts.inProgress },
-              { id: "completed", label: "Inspection completed", count: inspectionCounts.completed },
-            ]}
-          />
           {statusLoading ? spinner : siteDaysQuery.isError ? (
             <EmptyRows text="Couldn't load today's inspection status." />
-          ) : visibleInspection.length === 0 ? (
-            <EmptyRows text={inspectionDays.length === 0 ? "No inspections scheduled or visits today." : "No sites match this filter."} />
+          ) : inspectionDays.length === 0 ? (
+            <EmptyRows text="No inspections scheduled or visits today." />
           ) : (
-            <InspectionTable days={visibleInspection} today={today} now={now} onOpen={openDetail} />
+            <SiteBoard kind="inspection" days={inspectionDays} today={today} now={now} onOpen={openDetail} />
           )}
         </div>
       </Panel>
@@ -1062,6 +570,10 @@ export function AdminDashboard() {
         occurrences={detailOccurrences}
         complaints={detailComplaints}
         siteDay={detailDay}
+        onOpenSite={(id) => {
+          setDetail(null);
+          router.push(siteHref(id));
+        }}
         onOpenCleaner={(id) => {
           setDetail(null);
           router.push(cleanerHref(id));

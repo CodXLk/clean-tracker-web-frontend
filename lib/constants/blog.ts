@@ -111,7 +111,7 @@ export const BLOG_POSTS: BlogPost[] = [
             "How commercial facilities can reduce their environmental footprint through smarter cleaning product choices, equipment and processes — without lowering hygiene standards.",
         category: "Sustainability",
         publishedAt: "2025-09-22",
-        photo: "/images/marketing/home/blog-sustainable-workplaces.jpg",
+        photo: "/images/marketing/home/blog-sustainable-office-cleaning.webp",
         relatedServiceSlug: "hygiene-services-and-consumables",
         keyTakeaways: [
             "Sustainable cleaning is about products, equipment and process — not just switching to a “green” label.",
@@ -193,7 +193,7 @@ export const BLOG_POSTS: BlogPost[] = [
             "Why scheduled stripping, sealing and routine maintenance extend the life and appearance of commercial hard floors — and how to keep them safe underfoot.",
         category: "Facility Management",
         publishedAt: "2025-10-04",
-        photo: "/images/marketing/home/blog-hard-floor-care.jpg",
+        photo: "/images/marketing/home/blog-hard-floor-scrubbing.webp",
         relatedServiceSlug: "floor-scrubbing-strip-and-seal",
         keyTakeaways: [
             "Strip and seal removes worn, discoloured finish and replaces it with fresh protective coats.",

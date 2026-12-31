@@ -14,7 +14,7 @@ import { SERVICES } from "@/lib/constants/marketing-services";
 export const metadata: Metadata = {
     title: "Our Services",
     description:
-        "Regular, deep, carpet, window, hard floor, exterior and hygiene cleaning services for commercial facilities across Australia from Primeway Property Services.",
+        "Office, medical centre, childcare, carpet, window, hard floor and exterior cleaning services for facilities across Australia from Primeway Property Services.",
     alternates: { canonical: "/services" },
 };
 

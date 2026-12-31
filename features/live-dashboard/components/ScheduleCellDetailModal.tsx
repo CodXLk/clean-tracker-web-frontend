@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { CheckCircle2, Clock, TriangleAlert } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, TriangleAlert } from "lucide-react";
 import { Modal } from "@/components/shared/Modal";
 import type { TaskOccurrence } from "@/features/workforce/schemas/assignment.schema";
 import type { Complaint } from "@/features/complaints/schemas/complaint.schema";
@@ -20,6 +20,7 @@ interface ScheduleCellDetailModalProps {
   complaints: Complaint[];
   /** Workflow status for the day (check-ins, pauses, check-outs, inspection). */
   siteDay?: SiteDay | null;
+  onOpenSite?: (siteId: string) => void;
   onOpenCleaner?: (cleanerId: string) => void;
   onOpenSupervisor?: (supervisorId: string) => void;
 }
@@ -54,6 +55,7 @@ export function ScheduleCellDetailModal({
   occurrences,
   complaints,
   siteDay,
+  onOpenSite,
   onOpenCleaner,
   onOpenSupervisor,
 }: ScheduleCellDetailModalProps) {
@@ -111,6 +113,12 @@ export function ScheduleCellDetailModal({
               <TriangleAlert size={15} aria-hidden="true" />
               {complaints.length} complaint{complaints.length === 1 ? "" : "s"}
             </span>
+          )}
+          {siteDay && onOpenSite && (
+            <button type="button" onClick={() => onOpenSite(siteDay.siteId)}
+              className="ml-auto inline-flex items-center gap-1 rounded text-sm font-medium text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              Site schedule <ArrowRight size={14} aria-hidden="true" />
+            </button>
           )}
         </div>
 

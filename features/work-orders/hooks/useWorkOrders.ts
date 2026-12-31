@@ -70,6 +70,8 @@ export function useCreateWorkOrder() {
     // company / client contact (with a CLIENT login) — refresh those lists too.
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: workOrderKeys.all });
+      // The outsource company's email is saved with the work order.
+      queryClient.invalidateQueries({ queryKey: ["outsource-companies"] });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
       // Site schedule / dashboard hide completed work orders and their closed sites.
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
@@ -115,6 +117,8 @@ export function useUpdateWorkOrder() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: workOrderKeys.all });
+      // The outsource company's email is saved with the work order.
+      queryClient.invalidateQueries({ queryKey: ["outsource-companies"] });
       queryClient.invalidateQueries({ queryKey: siteKeys.lists() });
       // Site schedule / dashboard hide completed work orders and their closed sites.
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });

@@ -25,7 +25,7 @@ const LANDSCAPE: CardLayout = {
     sizes: "(min-width: 1368px) 640px, (min-width: 640px) 47vw, 92vw",
 };
 
-/** Rows of 2 + 3 + 2 on desktop. A service without an entry uses the portrait card. */
+/** Rows of 2 + 3 + 2 + 2 on desktop. A service without an entry uses the portrait card. */
 const LAYOUTS: Record<string, CardLayout> = {
     "regular-commercial-cleaning": {
         span: "sm:col-span-2 lg:col-span-7",
@@ -39,6 +39,8 @@ const LAYOUTS: Record<string, CardLayout> = {
     },
     "deep-cleaning": LANDSCAPE,
     "hygiene-services-and-consumables": LANDSCAPE,
+    "medical-centre-cleaning": LANDSCAPE,
+    "childcare-centre-cleaning": LANDSCAPE,
 };
 
 /** Every service as a photo + content card. Photos come from the home slideshow folder. */

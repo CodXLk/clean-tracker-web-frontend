@@ -17,10 +17,10 @@ async function getShowcaseCards(): Promise<ShowcaseCard[]> {
         }));
     }
 
-    return photos.map(({ src, caption, service, exact }) => ({
+    return photos.map(({ src, title, description, service }) => ({
         src,
-        title: service && exact ? service.name : caption,
-        description: service?.shortDescription,
+        title,
+        description,
         href: service ? `/services/${service.slug}` : "/services",
         focus: service?.photoFocus,
     }));

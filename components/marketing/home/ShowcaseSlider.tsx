@@ -217,7 +217,7 @@ export function ShowcaseSlider({ cards }: { cards: ShowcaseCard[] }) {
 
             {loop && (
                 <div className="flex items-center gap-5">
-                    <div className="flex flex-1 items-center gap-1.5">
+                    <div className="flex flex-1 items-center gap-1 sm:gap-1.5">
                         {cards.map((card, i) => (
                             <button
                                 key={card.src}

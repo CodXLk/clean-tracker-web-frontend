@@ -9,10 +9,13 @@ import { useCertificateLabels } from "@/features/users/hooks/useCertificateTypes
 import { useMe } from "@/features/auth/hooks/useMe";
 import { COMPANY_MANAGER_ROLES } from "@/features/users/lib/permissions";
 import { useWorkOrder } from "@/features/work-orders/hooks/useWorkOrders";
+import { canManageWorkOrderBilling, formatAud } from "@/features/work-orders/lib/billing";
+import { OutsourceSummary } from "@/features/work-orders/components/OutsourceSummary";
+import { WorkOrderBillingSummary } from "@/features/work-orders/components/WorkOrderBillingSummary";
+import { WorkOrderSharesSection } from "@/features/work-orders/components/WorkOrderSharesPanel";
 import { ClientReviewList } from "@/features/work-orders/components/ClientWorkOrderReview";
 import {
   WORK_ORDER_STATUS_LABELS,
-  WORK_ORDER_PRICE_TYPE_LABELS,
   type WorkOrder,
   type WorkOrderStatus,
 } from "@/features/work-orders/schemas/workOrder.schema";
@@ -25,7 +28,7 @@ function dayLabel(value: string): string {
 
 function formatPrice(wo: WorkOrder): string {
   if (wo.priceAmount == null || !wo.priceType) return "—";
-  const amount = wo.priceAmount.toLocaleString(undefined, { style: "currency", currency: "AUD" });
+  const amount = formatAud(wo.priceAmount);
   return wo.priceType === "RATE_PER_HOUR" ? `${amount}/hr` : amount;
 }
 
@@ -69,11 +72,13 @@ export function WorkOrderDetailModal({ open, onClose, workOrder }: WorkOrderDeta
   const certLabel = useCertificateLabels();
   const me = useMe();
   const currentWorkOrder = useWorkOrder(open ? workOrder?.id : undefined);
-  // Client pricing is company-admin/super-admin only.
+  // What cleaners and supervisors are allocated is company-admin/super-admin only.
   const canViewPricing = !!me.data && COMPANY_MANAGER_ROLES.has(me.data.role);
+  const canViewClientAmount = canManageWorkOrderBilling(me.data?.role);
   if (!workOrder) return null;
 
   const photos = currentWorkOrder.data?.photos ?? workOrder.photos;
+  const address = (currentWorkOrder.data ?? workOrder).location?.address;
 
   return (
     <Modal
@@ -93,12 +98,8 @@ export function WorkOrderDetailModal({ open, onClose, workOrder }: WorkOrderDeta
               Client asked for changes
             </span>
           )}
-          {canViewPricing && workOrder.priceType && workOrder.priceAmount != null && (
-            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-              {WORK_ORDER_PRICE_TYPE_LABELS[workOrder.priceType]}: {formatPrice(workOrder)}
-            </span>
-          )}
           <SeeLocationButton location={(currentWorkOrder.data ?? workOrder).location} />
+          {address && <p className="w-full text-sm text-body-2">{address}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -108,8 +109,8 @@ export function WorkOrderDetailModal({ open, onClose, workOrder }: WorkOrderDeta
             label="Dates"
             value={formatDates(workOrder.taskDates)}
           />
-          {canViewPricing && (
-            <StatCard icon={<DollarSign size={15} />} label="Price" value={formatPrice(workOrder)} />
+          {canViewClientAmount && (
+            <StatCard icon={<DollarSign size={15} />} label="Price excl. GST" value={formatPrice(currentWorkOrder.data ?? workOrder)} />
           )}
           <StatCard icon={<ListChecks size={15} />} label="Tasks" value={String(workOrder.taskCount)} />
         </div>
@@ -128,6 +129,12 @@ export function WorkOrderDetailModal({ open, onClose, workOrder }: WorkOrderDeta
             />
           </div>
         )}
+
+        <OutsourceSummary workOrder={currentWorkOrder.data ?? workOrder} showAmounts={canViewClientAmount} />
+
+        <WorkOrderSharesSection workOrder={currentWorkOrder.data ?? workOrder} />
+
+        {canViewClientAmount && <WorkOrderBillingSummary workOrderId={workOrder.id} poId={workOrder.poId} />}
 
         <section>
           <SectionTitle>Notes — what needs to be done</SectionTitle>
@@ -206,10 +213,12 @@ export function WorkOrderDetailModal({ open, onClose, workOrder }: WorkOrderDeta
         </section>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <SlotList
-            title="Cleaner slots"
-            rows={workOrder.cleanerProfiles.map((p) => ({ label: p.label, name: p.cleanerName }))}
-          />
+          {!(currentWorkOrder.data ?? workOrder).outsourceCompanyId && (
+            <SlotList
+              title="Cleaner slots"
+              rows={workOrder.cleanerProfiles.map((p) => ({ label: p.label, name: p.cleanerName }))}
+            />
+          )}
           <SlotList
             title="Supervisor slots"
             rows={workOrder.supervisorProfiles.map((p) => ({ label: p.label, name: p.supervisorName }))}

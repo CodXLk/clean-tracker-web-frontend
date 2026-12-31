@@ -132,6 +132,13 @@ export const WorkOrderSchema = z.object({
   changesRequested: z.boolean().default(false),
   /** Where the site is (missing from older servers). */
   location: SiteLocationSchema.nullish(),
+  /** The company doing the work instead of our own cleaners. */
+  outsourceCompanyId: z.string().uuid().nullish(),
+  outsourceCompanyName: z.string().nullish(),
+  /** What the outsource company is paid, excluding GST (management only). */
+  outsourceAmount: z.number().nullish(),
+  /** When the outsource company was last emailed the job details. */
+  outsourceEmailedAt: z.string().nullish(),
 });
 export type WorkOrder = z.infer<typeof WorkOrderSchema>;
 export type WorkOrderClientReview = WorkOrder["clientReviews"][number];
@@ -161,7 +168,7 @@ export interface OneTimeSiteInput {
   nfcTagId?: string;
 }
 
-export interface CreateWorkOrderInput {
+export interface CreateWorkOrderInput extends OutsourceInput {
   /** Optional — a PW-number is generated when blank. */
   poId?: string;
   /** Existing site to attach the work order to. Omit when creating a one-time site. */
@@ -184,17 +191,33 @@ export interface CreateWorkOrderInput {
   supervisionAllocatedType?: WorkOrderPriceType;
   requiredCertificatesAllWorkers?: string[];
   requiredCertificatesAnyWorker?: string[];
+}
+
+/** Who does the work; left out = unchanged. */
+export interface OutsourceInput {
   outsourceEnabled?: boolean;
   numberOfOutsourceCleaners?: number;
   numberOfOutsourceSupervisors?: number;
   outsourceCompanyId?: string;
+  /** Saved on the company; it is emailed the job details here. */
+  outsourceEmail?: string;
+  /** What the company is paid in total, excluding GST. */
+  outsourceAmount?: number;
 }
 
 // Outbound update payload — matches UpdateWorkOrderRequest (site is fixed).
-export interface UpdateWorkOrderInput {
+export interface UpdateWorkOrderInput extends OutsourceInput {
   poId: string;
   /** Rename the work order's site (optional). */
   siteName?: string;
+  /** Where the site is; left out = unchanged. */
+  googleMapsLink?: string;
+  latitude?: number;
+  longitude?: number;
+  streetAddress?: string;
+  /** Replaces the client amount's breakdown by task; left out = unchanged. */
+  clientAmountLines?: { taskId: string; amount: number | null }[];
+  clientAmountVersion?: string;
   description?: string;
   /** Optional first day the work order may schedule tasks (ISO date). */
   startDate?: string;
